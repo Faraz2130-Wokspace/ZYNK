@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 
 export default function Settings() {
   const navigate = useNavigate();
+  const { logout } = useAuth();
   const [activeTab, setActiveTab] = useState("Account");
 
   const SETTINGS_TABS = ["Account", "Privacy & Safety", "Notifications", "Appearance", "Creator Tools", "Billing", "Help & Support"];
@@ -72,7 +74,14 @@ export default function Settings() {
             </div>
             
             <div className="mt-8 pt-6 border-t border-white/10 px-2">
-              <button className="flex items-center w-full gap-3 text-red-500 font-bold text-sm hover:text-red-400 transition-colors">
+              <button
+                type="button"
+                onClick={async () => {
+                  await logout();
+                  navigate("/", { replace: true });
+                }}
+                className="flex items-center w-full gap-3 text-red-500 font-bold text-sm hover:text-red-400 transition-colors"
+              >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
                 Log Out
               </button>

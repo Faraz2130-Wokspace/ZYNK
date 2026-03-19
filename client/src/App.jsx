@@ -19,8 +19,6 @@ import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 function RedirectIfLoggedIn({ children }) {
   const { user, loading } = useAuth();
 
-  console.log("[Auth State]", { user, loading, isAuthenticated: !!user });
-
   if (!loading && user) return <Navigate to="/dashboard" replace />;
   return children;
 }
