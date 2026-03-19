@@ -36,7 +36,7 @@ export default function Home() {
   const fetchPosts = async () => {
     try {
       const res = await getPostsRequest();
-      setPosts(res.data);
+      setPosts(res.data?.posts || res.data);
     } catch (err) {
       console.error("Failed to fetch posts:", err);
     } finally {

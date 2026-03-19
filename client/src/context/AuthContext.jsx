@@ -1,15 +1,23 @@
-import React, { createContext, useContext, useState } from "react";
-import { loginUser, registerUser } from "../services/auth.service.js";
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { loginUser, logoutUser, registerUser } from "../services/auth.service.js";
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
-    const stored = localStorage.getItem("user");
-    return stored ? JSON.parse(stored) : null;
-  });
-  const [token, setToken] = useState(() => localStorage.getItem("token") || "");
-  const [loading, setLoading] = useState(false);
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    try {
+      const storedUser = localStorage.getItem("user");
+      const storedToken = localStorage.getItem("token");
+      setUser(storedUser ? JSON.parse(storedUser) : null);
+      setToken(storedToken || "");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   const login = async (payload) => {
     try {
@@ -33,11 +41,15 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const logout = () => {
-    setUser(null);
-    setToken("");
-    localStorage.removeItem("user");
-    localStorage.removeItem("token");
+  const logout = async () => {
+    try {
+      await logoutUser();
+    } finally {
+      setUser(null);
+      setToken("");
+      localStorage.removeItem("user");
+      localStorage.removeItem("token");
+    }
   };
 
   return (

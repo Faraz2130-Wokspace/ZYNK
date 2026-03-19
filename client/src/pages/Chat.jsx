@@ -1,12 +1,13 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useSocket } from "../context/SocketContext.jsx";
+import { getMessages, sendMessage } from "../services/message.service.js";
+import { useAuth } from "../context/AuthContext.jsx";
 
 // ==========================================
 // 🚀 1. MOCK DATABASE (Users & Initial Chats)
 // ==========================================
-const MY_USER_ID = "user_me";
-
-const CONTACTS = [
+const CONTACTS_BASE = [
   { id: "u1", name: "Marques Brownlee", avatar: "https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?q=80&w=150", online: true },
   { id: "u2", name: "Jimmy Donaldson", avatar: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?q=80&w=150", online: true },
   { id: "u3", name: "Emma Chamberlain", avatar: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?q=80&w=150", online: false },
@@ -18,36 +19,39 @@ const CONTACTS = [
 ];
 
 const INITIAL_CHATS = [
-  { id: "chat_1", isGroup: false, participants: ["u4"], name: "Alexander Jameson", avatar: CONTACTS[3].avatar, lastMsg: "Looks good 👍. I want to sign up for a viewing", time: "12:25 pm", unread: 0 },
-  { id: "chat_2", isGroup: false, participants: ["u6"], name: "Travis Barker", avatar: CONTACTS[5].avatar, lastMsg: "Are we still on for tomorrow?", time: "5:38 pm", unread: 1 },
-  { id: "chat_3", isGroup: false, participants: ["u5"], name: "Kate Rose", avatar: CONTACTS[4].avatar, lastMsg: "Looking forward to discussing real estate...", time: "5:04 pm", unread: 0 },
-  { id: "chat_4", isGroup: false, participants: ["u8"], name: "Robert Parker", avatar: CONTACTS[7].avatar, lastMsg: "That's fantastic news about the new...", time: "4:22 pm", unread: 1 },
+  { id: "chat_1", isGroup: false, participants: ["u4"], name: "Alexander Jameson", avatar: CONTACTS_BASE[3].avatar, lastMsg: "Looks good 👍. I want to sign up for a viewing", time: "12:25 pm", unread: 0 },
+  { id: "chat_2", isGroup: false, participants: ["u6"], name: "Travis Barker", avatar: CONTACTS_BASE[5].avatar, lastMsg: "Are we still on for tomorrow?", time: "5:38 pm", unread: 1 },
+  { id: "chat_3", isGroup: false, participants: ["u5"], name: "Kate Rose", avatar: CONTACTS_BASE[4].avatar, lastMsg: "Looking forward to discussing real estate...", time: "5:04 pm", unread: 0 },
+  { id: "chat_4", isGroup: false, participants: ["u8"], name: "Robert Parker", avatar: CONTACTS_BASE[7].avatar, lastMsg: "That's fantastic news about the new...", time: "4:22 pm", unread: 1 },
 ];
-
-const INITIAL_MESSAGES = {
-  "chat_1": [
-    { id: "m1", senderId: "u4", text: "I'm a manager that's here to help", time: "10:37 am" },
-    { id: "m2", senderId: "u4", text: "This is a modern townhouse in a quiet neighborhood. It has 3 bedrooms, 2 bathrooms, a spacious kitchen and living room 🏡", time: "11:19 am" },
-    { id: "m3", senderId: MY_USER_ID, text: "Looks good 👍. I want to sign up for a viewing", time: "12:25 pm" }
-  ],
-  "chat_2": [
-    { id: "m4", senderId: "u6", text: "Are we still on for tomorrow?", time: "5:38 pm" }
-  ],
-  "chat_3": [
-    { id: "m5", senderId: "u5", text: "Looking forward to discussing real estate...", time: "5:04 pm" }
-  ],
-  "chat_4": [
-    { id: "m6", senderId: "u8", text: "That's fantastic news about the new...", time: "4:22 pm" }
-  ]
-};
 
 // ==========================================
 // 🎬 2. MAIN CHAT COMPONENT
 // ==========================================
 export default function Chat() {
   const navigate = useNavigate();
+  const { socket, onlineUsers } = useSocket() || {};
+  const { user } = useAuth();
+
+  const INITIAL_MESSAGES = {
+    "chat_1": [
+      { id: "m1", senderId: "u4", text: "I'm a manager that's here to help", time: "10:37 am" },
+      { id: "m2", senderId: "u4", text: "This is a modern townhouse in a quiet neighborhood. It has 3 bedrooms, 2 bathrooms, a spacious kitchen and living room 🏡", time: "11:19 am" },
+      { id: "m3", senderId: user?._id, text: "Looks good 👍. I want to sign up for a viewing", time: "12:25 pm" }
+    ],
+    "chat_2": [
+      { id: "m4", senderId: "u6", text: "Are we still on for tomorrow?", time: "5:38 pm" }
+    ],
+    "chat_3": [
+      { id: "m5", senderId: "u5", text: "Looking forward to discussing real estate...", time: "5:04 pm" }
+    ],
+    "chat_4": [
+      { id: "m6", senderId: "u8", text: "That's fantastic news about the new...", time: "4:22 pm" }
+    ]
+  };
   
   // -- State Management --
+  const [CONTACTS, setCONTACTS] = useState(CONTACTS_BASE);
   const [chats, setChats] = useState(INITIAL_CHATS);
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [activeChatId, setActiveChatId] = useState("chat_1");
@@ -64,18 +68,86 @@ export default function Chat() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, activeChatId]);
 
+  useEffect(() => {
+    if (!onlineUsers || onlineUsers.length === 0) return;
+    setCONTACTS((prev) =>
+      prev.map((c) => ({
+        ...c,
+        online: onlineUsers.includes(c.id),
+      }))
+    );
+  }, [onlineUsers]);
+
+  const activeChatInfo = chats.find((c) => c.id === activeChatId);
+
+  useEffect(() => {
+    const receiverId = activeChatInfo?.participants?.[0];
+    if (!receiverId || activeChatInfo?.isGroup) return;
+
+    const load = async () => {
+      try {
+        const history = await getMessages(receiverId);
+        const mapped = (history || []).map((m) => ({
+          id: m._id || m.id,
+          senderId: m.senderId,
+          text: m.text,
+          time: new Date(m.createdAt || Date.now()).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        }));
+        setMessages((prev) => ({ ...prev, [activeChatId]: mapped }));
+      } catch (e) {
+        // Keep existing mock messages as fallback
+      }
+    };
+
+    load();
+  }, [activeChatId, activeChatInfo?.participants, activeChatInfo?.isGroup]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const handler = (message) => {
+      const senderId = message?.senderId;
+      const receiverId = message?.receiverId;
+      const otherId = senderId === user?._id ? receiverId : senderId;
+
+      const targetChat = chats.find(
+        (c) => !c.isGroup && c.participants?.[0] === otherId
+      );
+      const chatId = targetChat?.id || activeChatId;
+      const mapped = {
+        id: message?._id || message?.id || Date.now().toString(),
+        senderId: senderId,
+        text: message?.text,
+        time: new Date(message?.createdAt || Date.now()).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      };
+
+      setMessages((prev) => ({
+        ...prev,
+        [chatId]: [...(prev[chatId] || []), mapped],
+      }));
+    };
+
+    socket.on("newMessage", handler);
+    return () => socket.off("newMessage", handler);
+  }, [socket, chats, activeChatId, user?._id]);
+
   // ==========================================
   // ⚙️ 3. CORE FUNCTIONS
   // ==========================================
   
   // Send a message
-  const handleSendMessage = (e) => {
+  const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!inputValue.trim() || !activeChatId) return;
 
     const newMessage = {
       id: Date.now().toString(),
-      senderId: MY_USER_ID,
+      senderId: user?._id,
       text: inputValue.trim(),
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
@@ -92,6 +164,16 @@ export default function Chat() {
         ? { ...chat, lastMsg: newMessage.text, time: newMessage.time } 
         : chat
     ));
+
+    const receiverId = activeChatInfo?.participants?.[0];
+    if (receiverId && !activeChatInfo?.isGroup) {
+      try {
+        const created = await sendMessage(receiverId, newMessage.text);
+        socket?.emit("sendMessage", { receiverId, message: created });
+      } catch (e) {
+        // keep optimistic message
+      }
+    }
 
     setInputValue("");
   };
@@ -153,7 +235,6 @@ export default function Chat() {
     setIsCreatingGroup(false); // Close group UI if open
   };
 
-  const activeChatInfo = chats.find(c => c.id === activeChatId);
   const activeMessages = messages[activeChatId] || [];
 
   return (
@@ -313,7 +394,7 @@ export default function Chat() {
                 </div>
               ) : (
                 activeMessages.map((msg, idx) => {
-                  const isMe = msg.senderId === MY_USER_ID;
+                  const isMe = msg.senderId === user?._id;
                   const showAvatar = !isMe && (idx === 0 || activeMessages[idx - 1].senderId !== msg.senderId);
 
                   return (

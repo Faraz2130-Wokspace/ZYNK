@@ -46,7 +46,7 @@ export default function Profile() {
         ]);
         // Merge backend data with safe fallbacks for the new UI fields
         setUser({ ...authUser, ...userData });
-        setPosts(postsData || []);
+        setPosts(postsData?.posts || postsData || []);
       } catch (err) {
         setError("Failed to load profile (Backend might be offline)");
         setUser(authUser); // Fallback to dev profile so UI doesn't break

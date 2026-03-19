@@ -1,14 +1,50 @@
 import api from "./api.js";
 
-export const createPostRequest = (payload) => api.post("/posts", payload);
+export const createPostRequest = async (payload) => {
+  const response = await api.post("/posts", payload);
+  return { ...response, data: response.data?.data || response.data };
+};
 
-export const getPostsRequest = (params) => api.get("/posts", { params });
+export const getPostsRequest = async (params) => {
+  const response = await api.get("/posts", { params });
+  return { ...response, data: response.data?.data || response.data };
+};
+
+export const getPosts = async (params = {}) => {
+  try {
+    const response = await api.get("/posts", { params });
+    return response.data?.data || response.data;
+  } catch (error) {
+    throw error.response?.data || error.message;
+  }
+};
 
 // Backward compatible alias
-export const getFeedRequest = (params) => api.get("/posts", { params });
+export const getFeedRequest = async (params) => {
+  const response = await api.get("/posts", { params });
+  return { ...response, data: response.data?.data || response.data };
+};
 
 export const likePostRequest = (id) => api.put(`/posts/like/${id}`);
 
 export const commentPostRequest = (id, payload) =>
   api.post(`/posts/comment/${id}`, payload);
+
+export const deletePost = async (postId) => {
+  try {
+    const response = await api.delete(`/posts/${postId}`);
+    return response.data?.data || response.data;
+  } catch (error) {
+    throw error.response?.data || error.message;
+  }
+};
+
+export const searchPosts = async (query) => {
+  try {
+    const response = await api.get("/posts/search", { params: { q: query } });
+    return response.data.data || response.data;
+  } catch (error) {
+    throw error.response?.data || error.message;
+  }
+};
 

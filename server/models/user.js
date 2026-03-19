@@ -19,6 +19,14 @@ const UserSchema = new mongoose.Schema({
   profilePic: { 
     type: String, 
     default: "" // They get a blank picture when they first join
+  },
+  followers: {
+    type: [String],
+    default: [],
+  },
+  following: {
+    type: [String],
+    default: [],
   }
 }, { timestamps: true }); // This automatically records exactly when they joined ZYNK
 

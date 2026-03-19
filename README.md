@@ -98,6 +98,18 @@ npm run dev:all
 - **Minis (Reels)**: short-form vertical video feed (mock content)
 - **Vlogs**: long-form content grid (mock content)
 - **Music**: YouTube-powered search/listen experience using `VITE_YOUTUBE_API_KEY`
-- **Chat**: UI + local mock messages (no backend integration yet)
+- **Chat**: UI + backend messages + live updates
 - **Settings**: settings dashboard UI
+
+## Real-time Features
+
+- **Chat**: powered by Socket.io
+- **Online presence**: basic online user presence detection
+
+## Security
+
+- **JWT authentication**
+- **Rate limiting** on auth and upload routes (plus a global general limiter)
+- **Input validation** on auth endpoints
+- **Upload validation**: file type + 50MB size limit
 

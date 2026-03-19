@@ -1,6 +1,8 @@
 const User = require("../models/user");
 const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
+const { validationResult } = require("express-validator");
+const { successResponse, errorResponse } = require("../utils/apiResponse");
 
 function base64UrlEncode(input) {
   const buf = Buffer.isBuffer(input) ? input : Buffer.from(String(input));
@@ -36,6 +38,14 @@ function signJwtHS256(payload, secret, options = {}) {
 // REGISTER ROUTE
 async function register(req, res) {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        message: "Validation failed",
+        errors: errors.array(),
+      });
+    }
+
     // 1. Scramble the password
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(req.body.password, salt);
@@ -49,10 +59,10 @@ async function register(req, res) {
 
     // 3. Save to MongoDB
     const user = await newUser.save();
-    res.status(200).json(user);
+    return successResponse(res, user);
     console.log("New user joined ZYNK! 🚀");
   } catch (err) {
-    res.status(500).json(err);
+    return errorResponse(res, err?.message || "Server Error", 500);
     console.log("Registration error:", err);
   }
 }
@@ -60,6 +70,14 @@ async function register(req, res) {
 // LOGIN ROUTE
 async function login(req, res) {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        message: "Validation failed",
+        errors: errors.array(),
+      });
+    }
+
     const user = await User.findOne({ email: req.body.email });
     if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -67,7 +85,7 @@ async function login(req, res) {
     if (!isMatch) return res.status(401).json({ message: "Invalid credentials" });
 
     if (!process.env.JWT_SECRET) {
-      return res.status(500).json({ message: "JWT_SECRET is not set" });
+      return res.status(500).json({ message: "Server configuration error" });
     }
 
     const token = signJwtHS256(
@@ -76,7 +94,7 @@ async function login(req, res) {
       { expiresIn: 60 * 60 * 24 * 7 } // 7d
     );
 
-    return res.status(200).json({
+    return successResponse(res, {
       _id: user._id,
       username: user.username,
       email: user.email,
@@ -84,9 +102,18 @@ async function login(req, res) {
       profilePicture: user.profilePic,
     });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return errorResponse(res, error?.message || "Server Error", 500);
   }
 }
 
-module.exports = { register, login };
+async function logout(req, res) {
+  try {
+    // If you move to httpOnly cookies in future, clear them here
+    return successResponse(res, { message: "Logged out successfully" });
+  } catch (error) {
+    return errorResponse(res, error?.message || "Server Error", 500);
+  }
+}
+
+module.exports = { register, login, logout };
 
