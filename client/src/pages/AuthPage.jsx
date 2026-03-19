@@ -37,9 +37,14 @@ export default function AuthPage() {
     try {
       await login(loginForm);
       navigate("/dashboard", { replace: true });
-    } catch (err) {
-      setError(err.response?.data?.message || "Failed to login");
-    } finally {
+   } catch (err) {
+  const msg =
+    err.response?.data?.message ||
+    err.response?.data?.errors?.[0]?.msg ||
+    err.message ||
+    "Failed to sign up";
+  setError(msg);
+} finally {
       setLoading(false);
     }
   };
