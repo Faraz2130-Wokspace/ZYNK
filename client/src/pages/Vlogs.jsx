@@ -1,212 +1,616 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 
-// ==========================================
-// 🚀 MASSIVE CREATOR & VLOG DATABASE
-// ==========================================
-const CATEGORIES = ["All", "Watch Later", "Saved", "Tech", "Entertainment", "Gaming", "Lifestyle", "Travel", "Productivity"];
+const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY;
 
-const VLOGS_DATA = [
-  // MKBHD
-  { id: 1, title: "Testing the Matte Black Setup. Looks unreal. 💻📱", thumbnail: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?q=80&w=1000", duration: "18:45", views: "3.2M", time: "2 days ago", category: "Tech", creator: { name: "Marques Brownlee", handle: "@MKBHD", avatar: "https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?q=80&w=200" } },
-  { id: 2, title: "Apple Vision Pro: 6 Months Later!", thumbnail: "https://images.unsplash.com/photo-1535223289827-42f1e9919769?q=80&w=1000", duration: "22:10", views: "5.1M", time: "1 week ago", category: "Tech", creator: { name: "Marques Brownlee", handle: "@MKBHD", avatar: "https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?q=80&w=200" } },
-  // MrBeast
-  { id: 3, title: "I Bought A Private Island For $50,000,000!", thumbnail: "https://images.unsplash.com/photo-1559128010-7c1ad6e1b6a5?q=80&w=1000", duration: "25:01", views: "45M", time: "1 day ago", category: "Entertainment", creator: { name: "Jimmy Donaldson", handle: "@MrBeast", avatar: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?q=80&w=200" } },
-  { id: 4, title: "Last To Leave The Circle Wins $500k", thumbnail: "https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=1000", duration: "19:30", views: "82M", time: "2 weeks ago", category: "Entertainment", creator: { name: "Jimmy Donaldson", handle: "@MrBeast", avatar: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?q=80&w=200" } },
-  // Emma Chamberlain
-  { id: 5, title: "redecorating my entire house.", thumbnail: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?q=80&w=1000", duration: "32:15", views: "2.8M", time: "4 days ago", category: "Lifestyle", creator: { name: "Emma Chamberlain", handle: "@Emma", avatar: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?q=80&w=200" } },
-  // CarryMinati
-  { id: 6, title: "ROASTING DESI GAMERS 🔥", thumbnail: "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=1000", duration: "14:20", views: "18M", time: "3 days ago", category: "Entertainment", creator: { name: "Ajey Nagar", handle: "@CarryMinati", avatar: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=200" } },
-  { id: 7, title: "GTA 6 Trailer Reaction & Breakdown!", thumbnail: "https://images.unsplash.com/photo-1605810230434-7631ac76ec81?q=80&w=1000", duration: "11:45", views: "22M", time: "1 month ago", category: "Gaming", creator: { name: "Ajey Nagar", handle: "@CarryMinati", avatar: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=200" } },
-  // Casey Neistat
-  { id: 8, title: "NYC is back.", thumbnail: "https://images.unsplash.com/photo-1496442226666-8d4d0e62e6e9?q=80&w=1000", duration: "08:12", views: "1.9M", time: "5 days ago", category: "Travel", creator: { name: "Casey Neistat", handle: "@Casey", avatar: "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?q=80&w=200" } },
-  // Peter McKinnon
-  { id: 9, title: "The PERFECT Camera Bag doesn't exi...", thumbnail: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=1000", duration: "16:40", views: "950K", time: "12 hours ago", category: "Tech", creator: { name: "Peter McKinnon", handle: "@PeterM", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=200" } },
-  // Ali Abdaal
-  { id: 10, title: "How I manage my time (as a millionaire)", thumbnail: "https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?q=80&w=1000", duration: "21:05", views: "1.5M", time: "2 weeks ago", category: "Productivity", creator: { name: "Ali Abdaal", handle: "@AliAbdaal", avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?q=80&w=200" } },
-  // Shroud
-  { id: 11, title: "They thought they could out-snipe me...", thumbnail: "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=1000", duration: "28:10", views: "3.4M", time: "6 hours ago", category: "Gaming", creator: { name: "Michael Grzesiek", handle: "@shroud", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200" } },
-  // Bhuvan Bam
-  { id: 12, title: "Titu Mama's New Business 😂", thumbnail: "https://images.unsplash.com/photo-1527228117206-f481af0c3548?q=80&w=1000", duration: "15:20", views: "12M", time: "3 weeks ago", category: "Entertainment", creator: { name: "Bhuvan Bam", handle: "@Bhuvan", avatar: "https://images.unsplash.com/photo-1504257432389-52343af06ae3?q=80&w=200" } },
-  // iJustine
-  { id: 13, title: "Unboxing the NEW Transparent iPhone!", thumbnail: "https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?q=80&w=1000", duration: "12:05", views: "2.1M", time: "1 day ago", category: "Tech", creator: { name: "Justine Ezarik", handle: "@iJustine", avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?q=80&w=200" } },
-  // Flying Beast
-  { id: 14, title: "Flying a BOEING 737 to Maldives! ✈️", thumbnail: "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?q=80&w=1000", duration: "24:50", views: "4.5M", time: "5 days ago", category: "Travel", creator: { name: "Gaurav Taneja", handle: "@FlyingBeast", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=200" } },
-  // Technical Guruji
-  { id: 15, title: "ZYNK Phone Unboxing - The Best UI?", thumbnail: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=1000", duration: "10:15", views: "3.8M", time: "2 days ago", category: "Tech", creator: { name: "Gaurav Chaudhary", handle: "@TechnicalGuruji", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200" } },
-  // Sam Kolder
-  { id: 16, title: "My Year in 3 Minutes.", thumbnail: "https://images.unsplash.com/photo-1506197603052-3cc9c3a201bd?q=80&w=1000", duration: "03:12", views: "5.5M", time: "2 months ago", category: "Travel", creator: { name: "Sam Kolder", handle: "@samkolder", avatar: "https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?q=80&w=200" } }
+const CATEGORIES = [
+  { label: "All",          query: "trending vlogs 2026" },
+  { label: "Tech",         query: "tech review gadgets 2026" },
+  { label: "Entertainment",query: "entertainment funny viral 2026" },
+  { label: "Gaming",       query: "gaming highlights gameplay 2026" },
+  { label: "Lifestyle",    query: "lifestyle vlog daily routine 2026" },
+  { label: "Travel",       query: "travel vlog adventure 2026" },
+  { label: "Productivity", query: "productivity self improvement 2026" },
+  { label: "Music",        query: "music video new songs 2026" },
+  { label: "Sports",       query: "sports highlights 2026" },
+  { label: "Food",         query: "food vlog cooking recipe 2026" },
 ];
 
-export default function Vlogs() {
-  const navigate = useNavigate(); 
-  const [activeCategory, setActiveCategory] = useState("All");
-  const [filteredVlogs, setFilteredVlogs] = useState(VLOGS_DATA);
-  
-  // ✨ ADDED: The Intro Animation State ✨
-  const [showIntro, setShowIntro] = useState(true);
+function formatViews(n) {
+  if (!n) return "0";
+  const num = parseInt(n);
+  if (num >= 1_000_000) return (num / 1_000_000).toFixed(1) + "M";
+  if (num >= 1_000) return (num / 1_000).toFixed(1) + "K";
+  return num.toString();
+}
 
-  // Intro Timer
+function formatDuration(iso) {
+  if (!iso) return "0:00";
+  const match = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  if (!match) return "0:00";
+  const h = parseInt(match[1] || 0);
+  const m = parseInt(match[2] || 0);
+  const s = parseInt(match[3] || 0);
+  if (h > 0) return h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  return m + ":" + String(s).padStart(2, "0");
+}
+
+function timeAgo(dateStr) {
+  const diff = (Date.now() - new Date(dateStr)) / 1000;
+  if (diff < 3600) return Math.floor(diff / 60) + "m ago";
+  if (diff < 86400) return Math.floor(diff / 3600) + "h ago";
+  if (diff < 604800) return Math.floor(diff / 86400) + "d ago";
+  if (diff < 2592000) return Math.floor(diff / 604800) + "w ago";
+  return Math.floor(diff / 2592000) + "mo ago";
+}
+
+function VideoModal({ video, onClose }) {
   useEffect(() => {
-    const introTimer = setTimeout(() => setShowIntro(false), 2000);
-    return () => clearTimeout(introTimer);
-  }, []);
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [onClose]);
 
-  // Category Filter Logic
-  useEffect(() => {
-    if (activeCategory === "All" || activeCategory === "Watch Later" || activeCategory === "Saved") {
-      setFilteredVlogs(VLOGS_DATA);
-    } else {
-      setFilteredVlogs(VLOGS_DATA.filter(vlog => vlog.category === activeCategory));
-    }
-  }, [activeCategory]);
+  if (!video) return null;
 
-  const navIconStyles = "w-7 h-7 text-gray-400 transition-all duration-300 cursor-pointer hover:text-emerald-400 hover:scale-110 hover:drop-shadow-[0_0_12px_rgba(16,185,129,0.6)]";
-  const MusicIcon = () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className={navIconStyles} onClick={() => navigate('/music')} title="Music">
-      <path d="M3 12h1m16 0h1M6 12c0-4.418 2.686-8 6-8s6 3.582 6 8M9 12c0-1.657 1.343-3 3-3s3 1.343 3 3m-3-1v2" /><path d="M12 7v10m-4-7v4m8-4v4m-10-2v1m12-1v1" />
-    </svg>
-  );
+  const embedUrl = "https://www.youtube.com/embed/" + video.id + "?autoplay=1&rel=0&modestbranding=1&iv_load_policy=3&fs=1&color=white";
 
   return (
-    <div className="min-h-screen bg-transparent text-white overflow-x-hidden relative font-sans">
-      
-      {/* 🌌 THE ZYNK AURORA BACKGROUND 🌌 */}
-      <div className="fixed inset-0 z-[-1] bg-[#020806] overflow-hidden">
-        <div className="absolute top-[-30%] left-[5%] w-[90vw] h-[70vw] bg-[#0f766e]/40 rounded-[100%] blur-[130px] mix-blend-screen rotate-12"></div>
-        <div className="absolute top-[-10%] left-[-20%] w-[50vw] h-[50vw] bg-[#047857]/50 rounded-full blur-[140px] mix-blend-screen"></div>
-        <div className="absolute top-[40%] right-[-10%] w-[60vw] h-[60vw] bg-[#064e3b]/30 rounded-full blur-[150px] mix-blend-screen"></div>
-        <div className="absolute inset-0 opacity-[0.4] mix-blend-overlay pointer-events-none" style={{ backgroundImage: "url('data:image/svg+xml;utf8,%3Csvg viewBox=%220 0 200 200%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22noiseFilter%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.85%22 numOctaves=%223%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23noiseFilter)%22/%3E%3C/svg%3E')" }}></div>
+    <div
+      onClick={onClose}
+      style={{
+        position: "fixed", inset: 0, zIndex: 1000,
+        background: "rgba(0,0,0,0.95)",
+        backdropFilter: "blur(28px)",
+        display: "flex", alignItems: "center", justifyContent: "center",
+        padding: "20px",
+        animation: "fadeIn 0.2s ease",
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: "100%", maxWidth: 920,
+          borderRadius: 20,
+          border: "1px solid rgba(255,255,255,0.1)",
+          background: "rgba(10,10,10,0.98)",
+          overflow: "hidden",
+          boxShadow: "0 40px 100px rgba(0,0,0,0.95), 0 0 0 1px rgba(255,255,255,0.04)",
+          animation: "slideUp 0.3s cubic-bezier(0.16,1,0.3,1)",
+        }}
+      >
+        <div style={{ position: "relative", paddingTop: "56.25%", background: "#000" }}>
+          <iframe
+            src={embedUrl}
+            title={video.title}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", border: "none" }}
+          />
+        </div>
+        <div style={{ padding: "16px 22px 20px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}>
+              <img src={video.channelAvatar} alt={video.channelName}
+                style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover", border: "1px solid rgba(255,255,255,0.12)", flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <h2 style={{ fontSize: 14, fontWeight: 700, color: "#fff", margin: "0 0 3px", lineHeight: 1.4, letterSpacing: "-0.02em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {video.title}
+                </h2>
+                <p style={{ fontSize: 12, color: "rgba(255,255,255,0.38)", margin: 0 }}>
+                  {video.channelName} • {formatViews(video.views)} views
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={onClose}
+              style={{
+                padding: "8px 20px", borderRadius: 100,
+                background: "rgba(255,255,255,0.07)",
+                color: "rgba(255,255,255,0.6)",
+                fontSize: 12, fontWeight: 600,
+                border: "1px solid rgba(255,255,255,0.1)",
+                cursor: "pointer", transition: "all 0.2s ease",
+                fontFamily: "inherit", flexShrink: 0,
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.14)"; e.currentTarget.style.color = "#fff"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.07)"; e.currentTarget.style.color = "rgba(255,255,255,0.6)"; }}
+            >
+              Close
+            </button>
+          </div>
+        </div>
       </div>
+    </div>
+  );
+}
 
-      {/* 🌟 1. THE CINEMATIC INTRO OVERLAY 🌟 */}
-      <div className={`fixed inset-0 z-[200] flex flex-col items-center justify-center bg-black/40 backdrop-blur-md transition-all duration-[1200ms] ease-[cubic-bezier(0.25,0.8,0.25,1)] ${showIntro ? 'opacity-100 scale-100' : 'opacity-0 scale-110 pointer-events-none'}`}>
-        <div className={`flex flex-col items-center transition-all duration-[1200ms] delay-100 ${showIntro ? 'translate-y-0 opacity-100 blur-0' : '-translate-y-10 opacity-0 blur-md'}`}>
-          <h1 className="text-6xl md:text-8xl font-extrabold text-transparent bg-clip-text bg-gradient-to-b from-white via-gray-200 to-gray-500 tracking-tighter drop-shadow-[0_0_40px_rgba(255,255,255,0.4)]">
-            Vlogs
-          </h1>
-          <p className="text-gray-300 font-semibold tracking-[0.4em] md:tracking-[0.6em] mt-8 text-xs md:text-sm uppercase opacity-90 drop-shadow-lg">
-            Long Form Content
+function VideoSkeleton() {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ width: "100%", paddingTop: "56.25%", borderRadius: 14, background: "rgba(255,255,255,0.05)", position: "relative", overflow: "hidden" }}>
+        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.04), transparent)", animation: "shimmer 1.5s infinite" }} />
+      </div>
+      <div style={{ display: "flex", gap: 12 }}>
+        <div style={{ width: 40, height: 40, borderRadius: "50%", background: "rgba(255,255,255,0.06)", flexShrink: 0 }} />
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ height: 14, borderRadius: 6, background: "rgba(255,255,255,0.06)", width: "85%" }} />
+          <div style={{ height: 12, borderRadius: 6, background: "rgba(255,255,255,0.04)", width: "55%" }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function VideoCard({ video, onClick }) {
+  const [hov, setHov] = useState(false);
+  return (
+    <div
+      onClick={onClick}
+      onMouseEnter={() => setHov(true)}
+      onMouseLeave={() => setHov(false)}
+      style={{ display: "flex", flexDirection: "column", gap: 12, cursor: "pointer" }}
+    >
+      <div style={{
+        position: "relative", width: "100%", paddingTop: "56.25%",
+        borderRadius: 14, overflow: "hidden",
+        background: "rgba(0,0,0,0.5)",
+        border: hov ? "1px solid rgba(255,255,255,0.15)" : "1px solid rgba(255,255,255,0.06)",
+        transition: "all 0.3s ease",
+        boxShadow: hov ? "0 16px 48px rgba(0,0,0,0.7)" : "0 4px 16px rgba(0,0,0,0.3)",
+      }}>
+        <img
+          src={video.thumbnail}
+          alt={video.title}
+          style={{
+            position: "absolute", top: 0, left: 0,
+            width: "100%", height: "100%", objectFit: "cover",
+            transform: hov ? "scale(1.04)" : "scale(1)",
+            transition: "transform 0.4s ease",
+          }}
+        />
+        <div style={{
+          position: "absolute", inset: 0,
+          background: hov ? "rgba(0,0,0,0.3)" : "rgba(0,0,0,0)",
+          transition: "background 0.25s ease",
+          display: "flex", alignItems: "center", justifyContent: "center",
+        }}>
+          <div style={{
+            width: 52, height: 52, borderRadius: "50%",
+            background: "rgba(255,255,255,0.92)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            opacity: hov ? 1 : 0,
+            transform: hov ? "scale(1)" : "scale(0.7)",
+            transition: "all 0.25s cubic-bezier(0.16,1,0.3,1)",
+            boxShadow: "0 4px 24px rgba(0,0,0,0.5)",
+          }}>
+            <div style={{ width: 0, height: 0, borderTop: "9px solid transparent", borderBottom: "9px solid transparent", borderLeft: "16px solid #111", marginLeft: 3 }} />
+          </div>
+        </div>
+        <div style={{
+          position: "absolute", bottom: 10, right: 10,
+          background: "rgba(0,0,0,0.88)", backdropFilter: "blur(8px)",
+          padding: "3px 8px", borderRadius: 6,
+          fontSize: 12, fontWeight: 700, color: "#fff",
+          border: "1px solid rgba(255,255,255,0.08)",
+        }}>
+          {video.duration}
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+        <img
+          src={video.channelAvatar}
+          alt={video.channelName}
+          style={{ width: 38, height: 38, borderRadius: "50%", objectFit: "cover", border: "1px solid rgba(255,255,255,0.1)", flexShrink: 0, marginTop: 2 }}
+        />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h3 style={{
+            fontSize: 14, fontWeight: 700,
+            color: hov ? "#fff" : "rgba(255,255,255,0.9)",
+            margin: "0 0 5px", lineHeight: 1.45, letterSpacing: "-0.01em",
+            display: "-webkit-box", WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical", overflow: "hidden",
+            transition: "color 0.2s",
+          }}>
+            {video.title}
+          </h3>
+          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.45)", margin: "0 0 3px", fontWeight: 500 }}>
+            {video.channelName}
+          </p>
+          <p style={{ fontSize: 12, color: "rgba(255,255,255,0.28)", margin: 0 }}>
+            {formatViews(video.views)} views • {timeAgo(video.publishedAt)}
           </p>
         </div>
       </div>
+    </div>
+  );
+}
 
-      {/* 🌟 2. THE MAIN UI (Fades in after intro) 🌟 */}
-      <div className={`relative w-full min-h-screen flex flex-col transition-all duration-[1500ms] ease-[cubic-bezier(0.25,0.8,0.25,1)] delay-300 ${showIntro ? 'opacity-0 scale-95 blur-md' : 'opacity-100 scale-100 blur-0'}`}>
+function SearchBar({ value, onChange, onSubmit }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <form onSubmit={onSubmit} style={{ width: "100%", maxWidth: 640, margin: "0 auto" }}>
+      <div style={{
+        position: "relative",
+        filter: focused
+          ? "drop-shadow(0 8px 32px rgba(255,255,255,0.12)) drop-shadow(0 2px 8px rgba(255,255,255,0.06))"
+          : "drop-shadow(0 4px 16px rgba(0,0,0,0.5))",
+        transition: "filter 0.3s ease",
+      }}>
+        {/* Outer glow ring */}
+        <div style={{
+          position: "absolute", inset: -1,
+          borderRadius: 100,
+          background: focused
+            ? "linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.05), rgba(255,255,255,0.15))"
+            : "linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02), rgba(255,255,255,0.06))",
+          transition: "background 0.3s ease",
+          pointerEvents: "none",
+        }} />
+        {/* Main input */}
+        <div style={{
+          position: "relative",
+          borderRadius: 100,
+          background: focused
+            ? "linear-gradient(160deg, rgba(30,30,30,0.98), rgba(20,20,20,0.99))"
+            : "linear-gradient(160deg, rgba(22,22,22,0.95), rgba(15,15,15,0.97))",
+          border: "1px solid " + (focused ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.08)"),
+          boxShadow: focused
+            ? "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.3), 0 0 0 3px rgba(255,255,255,0.04)"
+            : "inset 0 1px 0 rgba(255,255,255,0.04), inset 0 -1px 0 rgba(0,0,0,0.2)",
+          transition: "all 0.3s ease",
+          display: "flex", alignItems: "center",
+        }}>
+          {/* Search icon */}
+          <div style={{ paddingLeft: 20, paddingRight: 4, display: "flex", alignItems: "center", flexShrink: 0 }}>
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
+              style={{ color: focused ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.25)", transition: "color 0.3s" }}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          <input
+            type="text"
+            value={value}
+            onChange={onChange}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            placeholder="Search videos, channels, topics..."
+            style={{
+              flex: 1, padding: "14px 8px",
+              background: "none", border: "none", outline: "none",
+              color: "#fff", fontSize: 15, fontFamily: "inherit",
+              letterSpacing: "-0.01em", fontWeight: 400,
+            }}
+          />
+          {/* Submit button */}
+          <button
+            type="submit"
+            style={{
+              margin: "5px 5px 5px 0",
+              padding: "8px 20px",
+              borderRadius: 100,
+              background: focused ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.06)",
+              border: "1px solid " + (focused ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.06)"),
+              color: focused ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.35)",
+              fontSize: 12, fontWeight: 600, cursor: "pointer",
+              fontFamily: "inherit", flexShrink: 0,
+              transition: "all 0.2s ease",
+              letterSpacing: "0.02em",
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.18)"; e.currentTarget.style.color = "#fff"; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = focused ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.06)"; e.currentTarget.style.color = focused ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.35)"; }}
+          >
+            Search
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}
 
-        {/* 🌟 LEFT FLOATING NAV CAPSULE 🌟 */}
-        <aside className="hidden md:flex fixed left-4 lg:left-6 top-8 bottom-8 w-20 lg:w-24 flex-col items-center justify-between py-10 bg-[#0a1210]/60 backdrop-blur-3xl border border-white/10 shadow-[0_30px_60px_rgba(0,0,0,0.8)] z-[100] rounded-[3rem]">
-          <div onClick={() => navigate('/home')} className="w-12 h-12 bg-emerald-500 text-black rounded-[1.2rem] flex items-center justify-center font-extrabold italic shadow-[0_0_25px_rgba(16,185,129,0.5)] cursor-pointer hover:scale-110 transition-transform">Z</div>
-          
-          <div className="flex flex-col gap-10">
-            <svg onClick={() => navigate('/home')} title="Home" className={navIconStyles} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
-            <svg onClick={() => navigate('/reels')} title="Minis" className={navIconStyles} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /><path d="M15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z" /></svg>
-            <svg onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} title="Vlogs" className={`${navIconStyles} text-emerald-400 drop-shadow-[0_0_12px_rgba(16,185,129,0.6)]`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-            <MusicIcon />
-            <svg onClick={() => navigate('/chat')} title="Chat" className={navIconStyles} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
+export default function Vlogs() {
+  const navigate = useNavigate();
+  const [activeCategory, setActiveCategory] = useState(0);
+  const [videos, setVideos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [selectedVideo, setSelectedVideo] = useState(null);
+  const [showIntro, setShowIntro] = useState(true);
+  const [nextPageToken, setNextPageToken] = useState("");
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [sidebarVisible, setSidebarVisible] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setShowIntro(false), 2000);
+    return () => clearTimeout(t);
+  }, []);
+
+  const fetchVideos = useCallback(async (catIndex, pageToken, append) => {
+    if (!append) setLoading(true);
+    else setLoadingMore(true);
+    setError("");
+    try {
+      const q = searchQuery || CATEGORIES[catIndex].query;
+      const sParams = new URLSearchParams({ part: "snippet", q, type: "video", maxResults: "16", order: "relevance", key: API_KEY });
+      if (pageToken) sParams.set("pageToken", pageToken);
+      const sRes = await fetch("https://www.googleapis.com/youtube/v3/search?" + sParams.toString());
+      const sData = await sRes.json();
+      if (sData.error) throw new Error(sData.error.message);
+      const ids = sData.items.map((i) => i.id.videoId).filter(Boolean).join(",");
+      setNextPageToken(sData.nextPageToken || "");
+      const vParams = new URLSearchParams({ part: "snippet,contentDetails,statistics", id: ids, key: API_KEY });
+      const vRes = await fetch("https://www.googleapis.com/youtube/v3/videos?" + vParams.toString());
+      const vData = await vRes.json();
+      if (vData.error) throw new Error(vData.error.message);
+      const channelIds = [...new Set(vData.items.map((v) => v.snippet.channelId))].join(",");
+      const cParams = new URLSearchParams({ part: "snippet", id: channelIds, key: API_KEY });
+      const cRes = await fetch("https://www.googleapis.com/youtube/v3/channels?" + cParams.toString());
+      const cData = await cRes.json();
+      const channelMap = {};
+      (cData.items || []).forEach((ch) => {
+        channelMap[ch.id] = ch.snippet.thumbnails?.medium?.url || ch.snippet.thumbnails?.default?.url;
+      });
+      const mapped = vData.items.map((v) => ({
+        id: v.id,
+        title: v.snippet.title,
+        thumbnail: v.snippet.thumbnails?.maxres?.url || v.snippet.thumbnails?.high?.url || v.snippet.thumbnails?.medium?.url,
+        duration: formatDuration(v.contentDetails?.duration),
+        views: v.statistics?.viewCount || "0",
+        publishedAt: v.snippet.publishedAt,
+        channelName: v.snippet.channelTitle,
+        channelId: v.snippet.channelId,
+        channelAvatar: channelMap[v.snippet.channelId] || ("https://i.pravatar.cc/40?u=" + v.snippet.channelId),
+      }));
+      setVideos((prev) => (append ? [...prev, ...mapped] : mapped));
+    } catch (err) {
+      setError(err.message || "Failed to load videos.");
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  }, [searchQuery]);
+
+  useEffect(() => {
+    setVideos([]);
+    setNextPageToken("");
+    fetchVideos(activeCategory, "", false);
+  }, [activeCategory, searchQuery, fetchVideos]);
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    setSearchQuery(searchInput.trim());
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#0d0d0d", color: "#fff", overflowX: "hidden", fontFamily: "'Inter', system-ui, sans-serif" }}>
+
+      {/* Background */}
+      <div style={{ position: "fixed", inset: 0, zIndex: 0, overflow: "hidden", pointerEvents: "none" }}>
+        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(160deg, #0a0a0a 0%, #111 50%, #0d0d0d 100%)" }} />
+        <div style={{ position: "absolute", top: "-20%", left: "20%", width: "60vw", height: "60vw", background: "radial-gradient(ellipse, rgba(255,255,255,0.015), transparent 70%)", borderRadius: "50%", filter: "blur(80px)" }} />
+        <div style={{ position: "absolute", bottom: "10%", right: "10%", width: "40vw", height: "40vw", background: "radial-gradient(ellipse, rgba(255,255,255,0.01), transparent 70%)", borderRadius: "50%", filter: "blur(100px)" }} />
+      </div>
+
+      {/* Intro */}
+      <div style={{
+        position: "fixed", inset: 0, zIndex: 200,
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+        background: "rgba(0,0,0,0.6)", backdropFilter: "blur(14px)",
+        transition: "opacity 1.2s ease, transform 1.2s ease",
+        opacity: showIntro ? 1 : 0,
+        transform: showIntro ? "scale(1)" : "scale(1.1)",
+        pointerEvents: showIntro ? "auto" : "none",
+      }}>
+        <h1 style={{ fontSize: "clamp(60px,12vw,120px)", fontWeight: 900, letterSpacing: "-0.05em", background: "linear-gradient(180deg,#fff 0%,#888 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", margin: 0 }}>
+          Vlogs
+        </h1>
+        <p style={{ color: "rgba(255,255,255,0.4)", letterSpacing: "0.4em", fontSize: 11, textTransform: "uppercase", marginTop: 18 }}>
+          Long Form Content
+        </p>
+      </div>
+
+      {/* Invisible trigger strip */}
+      <div
+        onMouseEnter={() => setSidebarVisible(true)}
+        style={{ position: "fixed", left: 0, top: 0, bottom: 0, width: 18, zIndex: 101, cursor: "default" }}
+      />
+
+      {/* Sidebar */}
+      <aside
+        onMouseEnter={() => setSidebarVisible(true)}
+        onMouseLeave={() => setSidebarVisible(false)}
+        style={{
+          position: "fixed", left: 0, top: 0, bottom: 0, width: 72,
+          flexDirection: "column", alignItems: "center", justifyContent: "space-between",
+          padding: "32px 0",
+          background: "rgba(13,13,13,0.97)", backdropFilter: "blur(24px)",
+          borderRight: "1px solid rgba(255,255,255,0.07)",
+          borderRadius: "0 20px 20px 0",
+          zIndex: 100, boxShadow: "4px 0 30px rgba(0,0,0,0.6)",
+          display: "flex",
+          transition: "transform 0.35s cubic-bezier(0.16,1,0.3,1), opacity 0.35s ease",
+          transform: sidebarVisible ? "translateX(0)" : "translateX(-100%)",
+          opacity: sidebarVisible ? 1 : 0,
+        }}
+      >
+        <div
+          onClick={() => navigate("/home")}
+          style={{ width: 38, height: 38, background: "#fff", borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontStyle: "italic", fontSize: 17, color: "#111", cursor: "pointer", transition: "transform 0.2s, box-shadow 0.2s", boxShadow: "0 0 0 1px rgba(255,255,255,0.15)" }}
+          onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.1)"; e.currentTarget.style.boxShadow = "0 0 24px rgba(255,255,255,0.2)"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.transform = "scale(1)"; e.currentTarget.style.boxShadow = "0 0 0 1px rgba(255,255,255,0.15)"; }}
+        >Z</div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 28, alignItems: "center" }}>
+          {[
+            { path: "/home",  d: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
+            { path: "/reels", d: "M21 12a9 9 0 11-18 0 9 9 0 0118 0zM15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z" },
+            { path: "/chat",  d: "M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" },
+            { path: "/music", d: "M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" },
+          ].map((item) => (
+            <svg
+              key={item.path}
+              onClick={() => navigate(item.path)}
+              style={{ width: 22, height: 22, cursor: "pointer", color: "rgba(255,255,255,0.35)", transition: "all 0.2s ease" }}
+              fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}
+              onMouseEnter={(e) => { e.currentTarget.style.color = "#fff"; e.currentTarget.style.transform = "scale(1.2)"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.color = "rgba(255,255,255,0.35)"; e.currentTarget.style.transform = "scale(1)"; }}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d={item.d} />
+            </svg>
+          ))}
+        </div>
+
+        <img
+          src="https://i.pravatar.cc/150?u=me"
+          onClick={() => navigate("/profile")}
+          alt="Profile"
+          style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover", border: "2px solid rgba(255,255,255,0.15)", cursor: "pointer", transition: "border-color 0.2s" }}
+          onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.5)"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.15)"; }}
+        />
+      </aside>
+
+      {/* Main */}
+      <div style={{
+        position: "relative", zIndex: 1,
+        opacity: showIntro ? 0 : 1,
+        filter: showIntro ? "blur(8px)" : "none",
+        transition: "opacity 1.5s ease, filter 1.5s ease",
+        minHeight: "100vh",
+      }}>
+
+        {/* Header with 3D centered search */}
+        <div style={{
+          position: "sticky", top: 0, zIndex: 50,
+          padding: "20px 24px 16px",
+          background: "linear-gradient(180deg, rgba(13,13,13,0.98) 0%, rgba(13,13,13,0.92) 80%, transparent 100%)",
+          backdropFilter: "blur(20px)",
+          borderBottom: "1px solid rgba(255,255,255,0.04)",
+        }}>
+          {/* Page title + search centered */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, marginBottom: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.08)" }} />
+              <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.2em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase" }}>
+                Zynk Vlogs
+              </span>
+              <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.08)" }} />
+            </div>
+            <SearchBar
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              onSubmit={handleSearch}
+            />
           </div>
 
-          <div className="w-11 h-11 rounded-full border-2 border-white/20 hover:border-emerald-500 hover:scale-110 transition-all cursor-pointer overflow-hidden shadow-lg">
-            <img src="https://i.pravatar.cc/150?u=me" onClick={() => navigate('/profile')} alt="Me" className="w-full h-full object-cover" />
-          </div>
-        </aside>
-
-        {/* 🌟 TOP HEADER (Search & Quick Links) 🌟 */}
-        <div className="sticky top-6 z-50 w-full max-w-[1600px] mx-auto px-6 pointer-events-none">
-          <nav className="bg-[#0a1210]/80 backdrop-blur-3xl rounded-full border border-white/10 p-3 pr-6 flex items-center justify-between shadow-[0_20px_40px_rgba(0,0,0,0.5)] pointer-events-auto md:ml-[90px] lg:ml-[110px]">
-            <div className="flex items-center gap-3 w-full max-w-xl">
-              <div onClick={() => navigate('/home')} className="md:hidden w-10 h-10 bg-emerald-500 text-black rounded-full flex items-center justify-center font-extrabold italic shadow-[0_0_15px_rgba(16,185,129,0.4)] cursor-pointer">Z</div>
-              <div className="relative w-full cursor-text hidden sm:block">
-                <div className="bg-black/30 rounded-full px-5 py-2.5 w-full border border-white/5 text-sm text-white flex items-center gap-3 transition-all hover:bg-black/50 hover:border-emerald-500/30">
-                  <span className="text-gray-400">🔍</span>
-                  <input type="text" placeholder="Search channels, vlogs, or topics..." className="bg-transparent border-none outline-none w-full placeholder-gray-500" />
-                </div>
-              </div>
+          {/* Category pills */}
+          <div style={{ display: "flex", justifyContent: "center" }}>
+            <div style={{ display: "flex", gap: 7, overflowX: "auto", paddingBottom: 4, scrollbarWidth: "none", maxWidth: "100%" }}>
+              {CATEGORIES.map((cat, i) => (
+                <button
+                  key={cat.label}
+                  onClick={() => { setActiveCategory(i); setSearchQuery(""); setSearchInput(""); }}
+                  style={{
+                    whiteSpace: "nowrap", padding: "7px 18px", borderRadius: 100,
+                    fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+                    transition: "all 0.2s ease",
+                    border: activeCategory === i ? "1px solid rgba(255,255,255,0.25)" : "1px solid rgba(255,255,255,0.08)",
+                    background: activeCategory === i
+                      ? "rgba(255,255,255,0.15)"
+                      : "rgba(255,255,255,0.04)",
+                    color: activeCategory === i ? "#fff" : "rgba(255,255,255,0.4)",
+                    boxShadow: activeCategory === i ? "inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 8px rgba(0,0,0,0.3)" : "none",
+                  }}
+                  onMouseEnter={(e) => { if (activeCategory !== i) { e.currentTarget.style.background = "rgba(255,255,255,0.09)"; e.currentTarget.style.color = "#fff"; } }}
+                  onMouseLeave={(e) => { if (activeCategory !== i) { e.currentTarget.style.background = "rgba(255,255,255,0.04)"; e.currentTarget.style.color = "rgba(255,255,255,0.4)"; } }}
+                >
+                  {cat.label}
+                </button>
+              ))}
             </div>
-            
-            <div className="flex gap-5 lg:gap-8 items-center pr-2 shrink-0">
-               <span onClick={() => navigate('/home')} className="text-gray-300 hover:text-white cursor-pointer transition-colors text-sm font-semibold hidden sm:block">Home</span>
-               <span onClick={() => navigate('/reels')} className="text-gray-300 hover:text-white cursor-pointer transition-colors text-sm font-semibold hidden sm:block">Minis</span>
-               <span className="text-emerald-400 cursor-pointer text-sm font-bold hidden sm:block">Vlogs</span>
-               <span onClick={() => navigate('/music')} className="text-gray-300 hover:text-white cursor-pointer transition-colors text-sm font-semibold hidden lg:block">Music</span>
-               <button className="hidden md:block bg-white text-black font-extrabold px-6 py-2.5 rounded-full hover:scale-105 transition-all text-sm shadow-[0_5px_15px_rgba(255,255,255,0.2)]">Upload</button>
-            </div>
-          </nav>
-
-          {/* 🌟 SUB-NAVIGATION PILLS (Categories) 🌟 */}
-          <div className="mt-6 md:ml-[90px] lg:ml-[110px] pointer-events-auto overflow-x-auto no-scrollbar flex items-center gap-3 pb-2">
-            {CATEGORIES.map((cat) => (
-              <button 
-                key={cat}
-                onClick={() => setActiveCategory(cat)}
-                className={`whitespace-nowrap px-5 py-2 rounded-lg text-sm font-bold transition-all shadow-md ${
-                  activeCategory === cat 
-                  ? 'bg-emerald-500 text-black shadow-[0_0_15px_rgba(16,185,129,0.3)]' 
-                  : 'bg-white/5 border border-white/10 text-gray-300 hover:bg-white/15 hover:text-white'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
           </div>
         </div>
 
-        {/* 🚀 MAIN VLOG GRID CONTENT 🚀 */}
-        <main className="pb-20 pt-4 w-full max-w-[1600px] mx-auto px-6 md:pl-[120px] lg:pl-[140px]">
-          
-          <h2 className="text-2xl font-extrabold text-white mb-6 tracking-tight">
-            {activeCategory === "All" ? "Recommended for you" : `${activeCategory} Vlogs`}
-          </h2>
+        {/* Grid */}
+        <main style={{ padding: "24px 24px 80px" }}>
+          {searchQuery && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 24 }}>
+              <h2 style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.03em", margin: 0 }}>
+                Results for <span style={{ color: "rgba(255,255,255,0.55)" }}>"{searchQuery}"</span>
+              </h2>
+              <button
+                onClick={() => { setSearchQuery(""); setSearchInput(""); }}
+                style={{ padding: "4px 14px", borderRadius: 100, background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.5)", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}
+              >
+                Clear
+              </button>
+            </div>
+          )}
 
-          {/* ✨ THE RESPONSIVE VIDEO GRID ✨ */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
-            
-            {filteredVlogs.map((vlog) => (
-              <div key={vlog.id} className="group cursor-pointer flex flex-col gap-3">
-                
-                {/* 📸 Thumbnail & Hover Overlays */}
-                <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black/40 border border-white/5 shadow-lg group-hover:shadow-[0_10px_30px_rgba(0,0,0,0.5)] group-hover:border-white/15 transition-all duration-300">
-                  <img src={vlog.thumbnail} alt={vlog.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                  
-                  {/* Duration Badge */}
-                  <div className="absolute bottom-2 right-2 bg-black/80 backdrop-blur-md px-1.5 py-0.5 rounded text-[11px] font-bold text-white tracking-wide border border-white/10">
-                    {vlog.duration}
-                  </div>
+          {error && (
+            <div style={{ textAlign: "center", padding: "60px 20px" }}>
+              <p style={{ color: "rgba(239,68,68,0.8)", fontSize: 14, marginBottom: 14 }}>{error}</p>
+              <button
+                onClick={() => fetchVideos(activeCategory, "", false)}
+                style={{ padding: "10px 24px", borderRadius: 100, background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
+              >
+                Try again
+              </button>
+            </div>
+          )}
 
-                  {/* 🎯 THE HOVER ACTIONS (Watch Later / Save) */}
-                  <div className="absolute top-0 right-0 p-2 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                    <div className="w-8 h-8 bg-black/60 backdrop-blur-md rounded-lg flex items-center justify-center border border-white/20 hover:bg-emerald-500 hover:text-black transition-colors" title="Watch Later">
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                    </div>
-                    <div className="w-8 h-8 bg-black/60 backdrop-blur-md rounded-lg flex items-center justify-center border border-white/20 hover:bg-emerald-500 hover:text-black transition-colors" title="Save to Playlist">
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" /></svg>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 📝 Video Metadata */}
-                <div className="flex gap-3 items-start pr-4">
-                  <img src={vlog.creator.avatar} className="w-9 h-9 rounded-full object-cover border border-white/10 mt-1" alt={vlog.creator.name} />
-                  <div className="flex flex-col min-w-0">
-                    <h3 className="text-sm font-bold text-white line-clamp-2 leading-snug group-hover:text-emerald-400 transition-colors">
-                      {vlog.title}
-                    </h3>
-                    <div className="mt-1.5 flex items-center text-[12px] text-gray-400 font-medium">
-                      <p className="hover:text-white transition-colors">{vlog.creator.name}</p>
-                      <svg className="w-3 h-3 ml-1 text-emerald-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-8.1 8z"/></svg>
-                    </div>
-                    <p className="text-[12px] text-gray-500 mt-0.5">
-                      {vlog.views} views • {vlog.time}
-                    </p>
-                  </div>
-                </div>
-
-              </div>
-            ))}
-
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(380px, 1fr))", gap: "36px 28px" }}>
+            {loading
+              ? Array.from({ length: 8 }).map((_, i) => <VideoSkeleton key={i} />)
+              : videos.map((video) => (
+                <VideoCard key={video.id} video={video} onClick={() => setSelectedVideo(video)} />
+              ))
+            }
           </div>
+
+          {!loading && !error && nextPageToken && (
+            <div style={{ textAlign: "center", marginTop: 52 }}>
+              <button
+                onClick={() => fetchVideos(activeCategory, nextPageToken, true)}
+                disabled={loadingMore}
+                style={{
+                  padding: "13px 44px", borderRadius: 100,
+                  background: "rgba(255,255,255,0.07)",
+                  border: "1px solid rgba(255,255,255,0.12)",
+                  color: loadingMore ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.75)",
+                  fontSize: 13, fontWeight: 600,
+                  cursor: loadingMore ? "not-allowed" : "pointer",
+                  fontFamily: "inherit", transition: "all 0.2s ease",
+                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)",
+                }}
+                onMouseEnter={(e) => { if (!loadingMore) { e.currentTarget.style.background = "rgba(255,255,255,0.12)"; e.currentTarget.style.color = "#fff"; } }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.07)"; e.currentTarget.style.color = loadingMore ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.75)"; }}
+              >
+                {loadingMore ? "Loading..." : "Load more videos"}
+              </button>
+            </div>
+          )}
         </main>
       </div>
+
+      {selectedVideo && (
+        <VideoModal video={selectedVideo} onClose={() => setSelectedVideo(null)} />
+      )}
+
+      <style>{`
+        input::placeholder { color: rgba(255,255,255,0.2); }
+        ::-webkit-scrollbar { display: none; }
+        @keyframes shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+        @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+        @keyframes slideUp { from{opacity:0;transform:translateY(28px)} to{opacity:1;transform:translateY(0)} }
+        * { box-sizing: border-box; }
+      `}</style>
     </div>
   );
 }

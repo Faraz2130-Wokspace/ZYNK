@@ -1,131 +1,737 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
-export default function LandingPage() {
+const FEATURES = [
+  { title: "Real-time chat", desc: "Socket-powered messaging that feels instant. Live conversation as it happens." },
+  { title: "Reels & Vlogs", desc: "Short-form video and long-form content in one seamless creator feed." },
+  { title: "Music profiles", desc: "Add a soundtrack to your profile. Let your taste speak before you do." },
+  { title: "Creator-first", desc: "Every tool built around people who make things. Grow an audience that cares." },
+  { title: "Secure by default", desc: "JWT auth, encrypted sessions, protected routes. Your data stays yours." },
+  { title: "Immersive UI", desc: "Cinematic dark interface with transitions that make every interaction feel premium." },
+];
+
+const STEPS = [
+  { num: "01", title: "Create your account", desc: "Sign up in seconds. No credit card, no friction — pick a username and you're in." },
+  { num: "02", title: "Build your profile", desc: "Add a bio, photo, and music. Make your corner of Zynk feel like home." },
+  { num: "03", title: "Connect & create", desc: "Follow people, post content, start chats. The rest takes care of itself." },
+];
+
+const FAQS = [
+  { q: "Is Zynk free to use?", a: "Yes, completely free. No hidden charges, no premium tiers that lock core features." },
+  { q: "How does real-time chat work?", a: "Zynk uses WebSockets (Socket.io) so messages are delivered instantly without any page refresh." },
+  { q: "Can I share videos and music?", a: "Post reels, upload vlogs, and add music to your profile so followers always know what you're into." },
+  { q: "Is my data private?", a: "Stored securely with JWT-based authentication. We don't sell data or run ads. Ever." },
+  { q: "How do I follow other creators?", a: "Search for users, visit their profile, and hit Follow. Their posts appear in your feed immediately." },
+];
+
+const CHANGELOG = [
+  { version: "v0.3", date: "Mar 2026", note: "Real-time chat with Socket.io shipped." },
+  { version: "v0.2", date: "Feb 2026", note: "Reels feed and music profile integration launched." },
+  { version: "v0.1", date: "Jan 2026", note: "Beta launched — auth, profiles, and home feed live." },
+];
+
+function useInView(threshold = 0.1) {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const obs = new IntersectionObserver(
+      ([e]) => { if (e.isIntersecting) setVisible(true); },
+      { threshold }
+    );
+    if (ref.current) obs.observe(ref.current);
+    return () => obs.disconnect();
+  }, []);
+  return [ref, visible];
+}
+
+function FadeIn({ children, delay = 0, from = "bottom" }) {
+  const [ref, visible] = useInView();
+  const t = {
+    bottom: visible ? "translateY(0)" : "translateY(36px)",
+    left:   visible ? "translateX(0)" : "translateX(-36px)",
+    right:  visible ? "translateX(0)" : "translateX(36px)",
+  };
   return (
-    <div className="min-h-screen bg-[#0a0c10] text-white font-sans">
-      <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-[-30%] left-[5%] w-[90vw] h-[70vw] bg-[#0f766e]/30 rounded-[100%] blur-[130px] mix-blend-screen rotate-12"></div>
-        <div className="absolute top-[-10%] left-[-20%] w-[50vw] h-[50vw] bg-[#047857]/30 rounded-full blur-[140px] mix-blend-screen"></div>
-        <div className="absolute top-[40%] right-[-10%] w-[60vw] h-[60vw] bg-[#064e3b]/25 rounded-full blur-[150px] mix-blend-screen"></div>
-      </div>
-
-      <main className="relative z-10">
-        {/* 1. Hero */}
-        <section className="mx-auto max-w-6xl px-6 pt-20 pb-16">
-          <div className="flex flex-col items-start gap-6">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-emerald-500 text-black rounded-[1.2rem] flex items-center justify-center font-extrabold italic shadow-[0_0_25px_rgba(16,185,129,0.5)]">
-                Z
-              </div>
-              <h1 className="text-5xl md:text-6xl font-extrabold tracking-tight">
-                Zynk
-              </h1>
-            </div>
-            <p className="text-lg md:text-xl text-gray-300 max-w-2xl leading-relaxed">
-              Connect, share, and chat in a next‑gen social space built for
-              creators and communities.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-              <Link
-                to="/auth?mode=login"
-                className="bg-white text-black font-extrabold px-8 py-3 rounded-full hover:scale-105 transition-all shadow-[0_5px_15px_rgba(255,255,255,0.2)] text-sm text-center"
-              >
-                Log In
-              </Link>
-              <Link
-                to="/auth?mode=signup"
-                className="bg-emerald-500 text-black font-extrabold px-8 py-3 rounded-full hover:scale-105 transition-all shadow-[0_5px_15px_rgba(16,185,129,0.3)] text-sm text-center"
-              >
-                Sign Up
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* 2. What is Zynk */}
-        <section className="mx-auto max-w-6xl px-6 py-16">
-          <div className="bg-[#0a1210]/60 backdrop-blur-2xl border border-white/10 rounded-[2rem] p-8 md:p-12 shadow-[0_30px_60px_rgba(0,0,0,0.6)]">
-            <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight mb-4">
-              What is Zynk
-            </h2>
-            <p className="text-gray-300 leading-relaxed max-w-3xl">
-              Zynk is a social-style app that blends a modern feed, profiles,
-              and real‑time chat into one smooth experience.
-            </p>
-          </div>
-        </section>
-
-        {/* 3. How it works */}
-        <section className="mx-auto max-w-6xl px-6 py-16">
-          <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight mb-8">
-            How it works
-          </h2>
-          <div className="grid gap-6 md:grid-cols-3">
-            {[
-              { title: "Connect", desc: "Find people and build your network." },
-              { title: "Chat", desc: "Message instantly with real‑time updates." },
-              { title: "Done", desc: "Share posts and stay in the loop." },
-            ].map((s) => (
-              <div
-                key={s.title}
-                className="bg-[#0a1210]/40 backdrop-blur-2xl border border-white/10 rounded-[2rem] p-7 shadow-xl"
-              >
-                <div className="w-10 h-10 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 font-extrabold mb-4">
-                  {s.title[0]}
-                </div>
-                <h3 className="text-lg font-extrabold mb-2">{s.title}</h3>
-                <p className="text-sm text-gray-400 leading-relaxed">
-                  {s.desc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 4. Features */}
-        <section className="mx-auto max-w-6xl px-6 py-16">
-          <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight mb-8">
-            Features
-          </h2>
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {[
-              { title: "Real-time chat", desc: "Socket-powered messaging." },
-              { title: "Creator-first", desc: "Built for sharing and discovery." },
-              { title: "Immersive UI", desc: "A sleek, aurora-style experience." },
-              { title: "Fast feed", desc: "A smooth, modern home feed." },
-            ].map((f) => (
-              <div
-                key={f.title}
-                className="bg-[#0a1210]/40 backdrop-blur-2xl border border-white/10 rounded-[2rem] p-6 shadow-xl"
-              >
-                <h3 className="text-base font-extrabold mb-2">{f.title}</h3>
-                <p className="text-sm text-gray-400 leading-relaxed">
-                  {f.desc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 5. Footer */}
-        <footer className="mx-auto max-w-6xl px-6 py-12">
-          <div className="border-t border-white/10 pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-            <div className="text-gray-500 text-sm font-semibold">
-              © 2026 ZYNK CORP.
-            </div>
-            <div className="flex gap-4">
-              <Link to="/auth?mode=login" className="text-sm font-bold text-gray-300 hover:text-white transition-colors">
-                Log In
-              </Link>
-              <Link to="/auth?mode=signup" className="text-sm font-bold text-gray-300 hover:text-white transition-colors">
-                Sign Up
-              </Link>
-            </div>
-          </div>
-        </footer>
-      </main>
+    <div ref={ref} style={{
+      opacity: visible ? 1 : 0,
+      transform: t[from],
+      transition: `opacity 0.9s cubic-bezier(0.16,1,0.3,1) ${delay}ms, transform 0.9s cubic-bezier(0.16,1,0.3,1) ${delay}ms`,
+    }}>
+      {children}
     </div>
   );
 }
 
+function FAQItem({ q, a }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div onClick={() => setOpen(o => !o)} style={{ borderBottom: "1px solid rgba(255,255,255,0.07)", cursor: "pointer" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 0", gap: 16 }}>
+        <span style={{ fontSize: 14, fontWeight: 500, letterSpacing: "-0.02em", color: open ? "#fff" : "rgba(255,255,255,0.7)" }}>{q}</span>
+        <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 20, flexShrink: 0, transform: open ? "rotate(45deg)" : "rotate(0)", display: "inline-block", transition: "transform 0.3s cubic-bezier(0.16,1,0.3,1)" }}>+</span>
+      </div>
+      <div style={{ maxHeight: open ? "200px" : 0, opacity: open ? 1 : 0, overflow: "hidden", transition: "max-height 0.4s cubic-bezier(0.16,1,0.3,1), opacity 0.3s ease" }}>
+        <p style={{ fontSize: 13, lineHeight: 1.7, color: "rgba(255,255,255,0.38)", paddingBottom: 20, margin: 0 }}>{a}</p>
+      </div>
+    </div>
+  );
+}
+
+function AuroraBg() {
+  const canvasRef = useRef(null);
+  const animRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    // Aurora curtain layers — each is a sine wave ribbon
+    const layers = [
+      { baseY: 0.38, amp: 0.14, freq: 0.0018, speed: 0.00035, thickness: 0.55, r: 0,   g: 200, b: 160, alpha: 0.55, phase: 0 },
+      { baseY: 0.28, amp: 0.11, freq: 0.0022, speed: 0.00028, thickness: 0.4,  r: 0,   g: 230, b: 120, alpha: 0.45, phase: 1.2 },
+      { baseY: 0.48, amp: 0.16, freq: 0.0015, speed: 0.00042, thickness: 0.5,  r: 20,  g: 180, b: 200, alpha: 0.4,  phase: 2.4 },
+      { baseY: 0.22, amp: 0.09, freq: 0.0025, speed: 0.00022, thickness: 0.3,  r: 60,  g: 220, b: 80,  alpha: 0.35, phase: 0.6 },
+      { baseY: 0.55, amp: 0.13, freq: 0.0019, speed: 0.00038, thickness: 0.45, r: 0,   g: 160, b: 220, alpha: 0.3,  phase: 3.0 },
+      { baseY: 0.18, amp: 0.08, freq: 0.0028, speed: 0.00018, thickness: 0.25, r: 100, g: 255, b: 100, alpha: 0.25, phase: 1.8 },
+    ];
+
+    // Stars
+    const stars = Array.from({ length: 180 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.5,
+      size: Math.random() * 1.2 + 0.2,
+      opacity: Math.random() * 0.6 + 0.1,
+      twinkle: Math.random() * Math.PI * 2,
+      speed: Math.random() * 0.015 + 0.005,
+    }));
+
+    let t = 0;
+
+    const drawAuroraLayer = (layer, W, H) => {
+      const { baseY, amp, freq, speed, thickness, r, g, b, alpha, phase } = layer;
+      const points = [];
+      const steps = Math.ceil(W / 3);
+
+      for (let i = 0; i <= steps; i++) {
+        const x = (i / steps) * W;
+        // Multiple sine waves combined for organic shape
+        const y = (baseY + amp * Math.sin(x * freq + t * speed + phase)
+          + amp * 0.4 * Math.sin(x * freq * 1.7 + t * speed * 1.3 + phase * 0.7)
+          + amp * 0.2 * Math.sin(x * freq * 2.9 + t * speed * 0.8 + phase * 1.4)
+        ) * H;
+        points.push({ x, y });
+      }
+
+      const ribbonH = thickness * H * 0.3;
+
+      // Draw ribbon from top edge down with gradient
+      ctx.beginPath();
+      points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y - ribbonH) : ctx.lineTo(p.x, p.y - ribbonH));
+      for (let i = points.length - 1; i >= 0; i--) {
+        ctx.lineTo(points[i].x, points[i].y + ribbonH * 0.6);
+      }
+      ctx.closePath();
+
+      const midY = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+      const grd = ctx.createLinearGradient(0, midY - ribbonH, 0, midY + ribbonH * 0.6);
+      grd.addColorStop(0,   `rgba(${r},${g},${b},0)`);
+      grd.addColorStop(0.25, `rgba(${r},${g},${b},${alpha * 0.6})`);
+      grd.addColorStop(0.5,  `rgba(${r},${g},${b},${alpha})`);
+      grd.addColorStop(0.75, `rgba(${r},${g},${b},${alpha * 0.4})`);
+      grd.addColorStop(1,   `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = grd;
+      ctx.fill();
+
+      // Bright core line along the peak
+      ctx.beginPath();
+      points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      const lineGrd = ctx.createLinearGradient(0, 0, W, 0);
+      for (let i = 0; i <= 10; i++) {
+        const pct = i / 10;
+        const intensity = 0.3 + 0.7 * Math.sin(pct * Math.PI + t * speed * 50 + phase);
+        lineGrd.addColorStop(pct, `rgba(${r},${g},${b},${alpha * intensity * 0.8})`);
+      }
+      ctx.strokeStyle = lineGrd;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    };
+
+    const draw = () => {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      // Deep space base
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, "#010508");
+      bg.addColorStop(0.4, "#020a0e");
+      bg.addColorStop(1, "#010406");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Stars (only upper half)
+      stars.forEach(s => {
+        s.twinkle += s.speed;
+        const alpha = s.opacity * (0.5 + 0.5 * Math.sin(s.twinkle));
+        ctx.beginPath();
+        ctx.arc(s.x * W, s.y * H, s.size, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+        ctx.fill();
+      });
+
+      // Horizon glow — deep teal
+      const hgrd = ctx.createRadialGradient(W * 0.5, H * 0.42, 0, W * 0.5, H * 0.42, W * 0.7);
+      hgrd.addColorStop(0, "rgba(0,60,50,0.18)");
+      hgrd.addColorStop(0.5, "rgba(0,40,35,0.08)");
+      hgrd.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = hgrd;
+      ctx.fillRect(0, 0, W, H);
+
+      // Aurora layers — back to front
+      layers.forEach(layer => drawAuroraLayer(layer, W, H));
+
+      // Soft vignette
+      const vgrd = ctx.createRadialGradient(W * 0.5, H * 0.4, W * 0.1, W * 0.5, H * 0.4, W * 0.9);
+      vgrd.addColorStop(0, "rgba(0,0,0,0)");
+      vgrd.addColorStop(1, "rgba(0,0,0,0.55)");
+      ctx.fillStyle = vgrd;
+      ctx.fillRect(0, 0, W, H);
+
+      // Bottom dark fade so content sections read cleanly
+      const bfade = ctx.createLinearGradient(0, H * 0.55, 0, H);
+      bfade.addColorStop(0, "rgba(1,4,6,0)");
+      bfade.addColorStop(1, "rgba(1,4,6,0.92)");
+      ctx.fillStyle = bfade;
+      ctx.fillRect(0, H * 0.55, W, H * 0.45);
+
+      t++;
+      animRef.current = requestAnimationFrame(draw);
+    };
+
+    draw();
+    return () => {
+      cancelAnimationFrame(animRef.current);
+      window.removeEventListener("resize", resize);
+    };
+  }, []);
+
+  return (
+    <canvas ref={canvasRef} style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: 0, pointerEvents: "none" }} />
+  );
+}
+
+function ZynkHero() {
+  const canvasRef = useRef(null);
+  const animRef = useRef(null);
+  const [hovered, setHovered] = useState(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    let t = 0;
+    const draw = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      [
+        { amp: 5, freq: 0.02, speed: 0.022, color: "rgba(0,220,160,0.5)", w: 1.5 },
+        { amp: 3, freq: 0.032, speed: 0.038, color: "rgba(0,200,220,0.3)", w: 1 },
+        { amp: 7, freq: 0.013, speed: 0.016, color: "rgba(60,240,120,0.2)", w: 0.8 },
+      ].forEach(({ amp, freq, speed, color, w }) => {
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
+        for (let x = 0; x <= canvas.width; x += 2) {
+          const y = canvas.height / 2
+            + Math.sin(x * freq + t * speed) * amp
+            + Math.sin(x * freq * 1.9 + t * speed * 1.3) * (amp * 0.3);
+          x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      });
+      t++;
+      animRef.current = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(animRef.current);
+  }, []);
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", animation: "fadeUp 1s cubic-bezier(0.16,1,0.3,1) 0.15s both" }}>
+      <div style={{ position: "relative", display: "inline-flex" }}>
+        <div style={{
+          position: "absolute", top: "50%", left: "50%",
+          transform: "translate(-50%,-50%)",
+          width: "140%", height: "280%",
+          background: "radial-gradient(ellipse at center, rgba(0,200,150,0.12) 0%, rgba(0,180,220,0.06) 40%, transparent 70%)",
+          filter: "blur(40px)",
+          animation: "breatheGlow 4s ease-in-out infinite",
+          pointerEvents: "none", zIndex: 0,
+        }} />
+        {["Z", "Y", "N", "K"].map((letter, i) => (
+          <span
+            key={letter}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+            style={{
+              fontSize: "clamp(48px, 10vw, 96px)",
+              fontWeight: 800,
+              letterSpacing: "-0.04em",
+              lineHeight: 1,
+              color: "#fff",
+              fontFamily: "'Inter', 'SF Pro Display', system-ui, sans-serif",
+              display: "inline-block",
+              position: "relative", zIndex: 1,
+              cursor: "default",
+              animation: `letterFloat 3.8s ease-in-out ${i * 0.2}s infinite`,
+              transition: "text-shadow 0.4s ease, transform 0.4s cubic-bezier(0.16,1,0.3,1)",
+              textShadow: hovered
+                ? "0 0 40px rgba(0,220,160,0.7), 0 0 80px rgba(0,200,220,0.4), 0 0 12px rgba(255,255,255,0.6)"
+                : "0 0 30px rgba(0,200,150,0.2), 0 0 60px rgba(0,180,200,0.1)",
+              transform: hovered
+                ? `translateY(-${3 + i * 1.5}px) scale(1.035)`
+                : "translateY(0) scale(1)",
+            }}
+          >
+            {letter}
+          </span>
+        ))}
+      </div>
+      <canvas ref={canvasRef} width={700} height={40}
+        style={{ width: "100%", maxWidth: 560, marginTop: 4, opacity: 0.9 }} />
+      <div style={{
+        height: 1,
+        background: "linear-gradient(to right, transparent, rgba(0,220,160,0.4), rgba(0,200,220,0.3), transparent)",
+        marginTop: 8,
+        animation: "shimmerLine 3.5s ease-in-out infinite",
+      }} />
+    </div>
+  );
+}
+
+export default function LandingPage() {
+  const [activeNav, setActiveNav] = useState(null);
+  const [mousePos, setMousePos] = useState({ x: -9999, y: -9999 });
+
+  const discoverRef  = useRef(null);
+  const featuresRef  = useRef(null);
+  const creatorsRef  = useRef(null);
+  const faqRef       = useRef(null);
+  const changelogRef = useRef(null);
+
+  useEffect(() => {
+    const onMove = (e) => setMousePos({ x: e.clientX, y: e.clientY });
+    window.addEventListener("mousemove", onMove);
+    return () => window.removeEventListener("mousemove", onMove);
+  }, []);
+
+  const scrollTo = (ref) => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  const NAV = [
+    { label: "Discover",  ref: discoverRef },
+    { label: "Features",  ref: featuresRef },
+    { label: "Creators",  ref: creatorsRef },
+    { label: "FAQ",       ref: faqRef },
+    { label: "Changelog", ref: changelogRef },
+  ];
+
+  const S = {
+    card: {
+      borderRadius: 16,
+      border: "1px solid rgba(255,255,255,0.08)",
+      background: "rgba(0,0,0,0.35)",
+      backdropFilter: "blur(12px)",
+      transition: "all 0.35s cubic-bezier(0.16,1,0.3,1)",
+    },
+    label: {
+      fontSize: 11, fontWeight: 600,
+      letterSpacing: "0.14em",
+      color: "rgba(0,220,160,0.7)",
+      textTransform: "uppercase",
+      marginBottom: 18,
+    },
+    h2: {
+      fontSize: "clamp(28px, 5vw, 44px)",
+      fontWeight: 800,
+      letterSpacing: "-0.045em",
+      lineHeight: 1.08,
+      margin: "0 0 52px",
+      color: "#fff",
+      fontFamily: "'Inter', system-ui, sans-serif",
+    },
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#010508", color: "#fff", overflowX: "hidden", fontFamily: "'Inter', 'SF Pro Display', -apple-system, system-ui, sans-serif" }}>
+
+      <AuroraBg />
+
+      {/* Mouse aurora glow */}
+      <div style={{
+        position: "fixed", zIndex: 1, pointerEvents: "none",
+        width: 600, height: 600, borderRadius: "50%",
+        background: "radial-gradient(circle, rgba(0,180,140,0.04) 0%, transparent 65%)",
+        left: mousePos.x - 300, top: mousePos.y - 300,
+        transition: "left 0.6s ease, top 0.6s ease",
+      }} />
+
+      {/* ── Navbar ── */}
+      <header style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 50, padding: "14px 0" }}>
+        <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 28px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+
+          <div
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            style={{
+              width: 36, height: 36,
+              background: "linear-gradient(135deg, rgba(0,200,150,0.9), rgba(0,180,220,0.9))",
+              borderRadius: 10,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontWeight: 900, fontStyle: "italic", fontSize: 17, color: "#fff",
+              cursor: "pointer", flexShrink: 0, transition: "all 0.25s ease",
+              boxShadow: "0 0 20px rgba(0,200,150,0.3)",
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.1)"; e.currentTarget.style.boxShadow = "0 0 35px rgba(0,200,150,0.55)"; }}
+            onMouseLeave={(e) => { e.currentTarget.style.transform = "scale(1)"; e.currentTarget.style.boxShadow = "0 0 20px rgba(0,200,150,0.3)"; }}
+          >
+            Z
+          </div>
+
+          <nav style={{
+            display: "flex", alignItems: "center", gap: 2,
+            background: "rgba(0,0,0,0.4)",
+            backdropFilter: "blur(24px)", WebkitBackdropFilter: "blur(24px)",
+            border: "1px solid rgba(0,200,150,0.15)",
+            borderRadius: 100, padding: "4px 6px",
+          }}>
+            {NAV.map((item) => (
+              <button
+                key={item.label}
+                onClick={() => { scrollTo(item.ref); setActiveNav(item.label); }}
+                style={{
+                  padding: "7px 16px", borderRadius: 100, fontSize: 13, fontWeight: 500,
+                  letterSpacing: "-0.015em",
+                  color: activeNav === item.label ? "#010508" : "rgba(255,255,255,0.55)",
+                  background: activeNav === item.label
+                    ? "linear-gradient(135deg, rgba(0,210,155,1), rgba(0,190,220,1))"
+                    : "transparent",
+                  border: "none", cursor: "pointer", whiteSpace: "nowrap",
+                  transition: "all 0.2s ease", fontFamily: "inherit",
+                }}
+                onMouseEnter={(e) => {
+                  if (activeNav !== item.label) {
+                    e.currentTarget.style.color = "rgba(0,220,160,0.95)";
+                    e.currentTarget.style.background = "rgba(0,180,140,0.1)";
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (activeNav !== item.label) {
+                    e.currentTarget.style.color = "rgba(255,255,255,0.55)";
+                    e.currentTarget.style.background = "transparent";
+                  }
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          <Link
+            to="/auth?mode=signup"
+            style={{
+              fontSize: 13, fontWeight: 700, color: "#fff",
+              padding: "9px 22px", borderRadius: 100,
+              background: "linear-gradient(135deg, rgba(0,200,150,0.85), rgba(0,180,220,0.85))",
+              textDecoration: "none", transition: "all 0.25s ease",
+              whiteSpace: "nowrap", letterSpacing: "-0.015em",
+              boxShadow: "0 0 20px rgba(0,200,150,0.25)",
+              backdropFilter: "blur(10px)",
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.04)"; e.currentTarget.style.boxShadow = "0 0 35px rgba(0,200,150,0.5)"; }}
+            onMouseLeave={(e) => { e.currentTarget.style.transform = "scale(1)"; e.currentTarget.style.boxShadow = "0 0 20px rgba(0,200,150,0.25)"; }}
+          >
+            Join us
+          </Link>
+        </div>
+      </header>
+
+      <main style={{ position: "relative", zIndex: 2 }}>
+
+        {/* ── Hero ── */}
+        <section style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", paddingTop: 160, paddingBottom: 100, paddingLeft: 24, paddingRight: 24 }}>
+
+          <ZynkHero />
+
+          <p style={{
+            marginTop: 36, marginBottom: 10,
+            fontSize: 15, fontWeight: 400, letterSpacing: "-0.02em",
+            color: "rgba(255,255,255,0.5)", maxWidth: 440, lineHeight: 1.65,
+            animation: "fadeUp 0.9s ease 0.35s both",
+          }}>
+            Real-time chat · short-form video · music · creator feed
+          </p>
+          <p style={{
+            marginBottom: 48, fontSize: 13,
+            color: "rgba(255,255,255,0.25)", letterSpacing: "-0.01em",
+            animation: "fadeUp 0.9s ease 0.42s both",
+          }}>
+            One seamless experience for people who actually make stuff.
+          </p>
+
+          <div style={{ animation: "fadeUp 0.9s ease 0.5s both" }}>
+            <Link
+              to="/auth?mode=signup"
+              style={{
+                display: "inline-block", fontSize: 14, fontWeight: 700,
+                color: "#fff", padding: "15px 48px", borderRadius: 100,
+                background: "linear-gradient(135deg, rgba(0,200,150,0.8), rgba(0,180,220,0.8))",
+                textDecoration: "none", letterSpacing: "-0.015em",
+                transition: "all 0.3s cubic-bezier(0.16,1,0.3,1)",
+                boxShadow: "0 0 30px rgba(0,200,150,0.3), 0 8px 40px rgba(0,0,0,0.5)",
+                backdropFilter: "blur(10px)",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = "scale(1.05) translateY(-3px)";
+                e.currentTarget.style.boxShadow = "0 0 60px rgba(0,200,150,0.55), 0 16px 50px rgba(0,0,0,0.6)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = "scale(1) translateY(0)";
+                e.currentTarget.style.boxShadow = "0 0 30px rgba(0,200,150,0.3), 0 8px 40px rgba(0,0,0,0.5)";
+              }}
+            >
+              Get started free
+            </Link>
+          </div>
+
+          {/* Mock UI */}
+          <div style={{ position: "relative", width: "100%", maxWidth: 780, marginTop: 72, animation: "fadeUp 1s ease 0.6s both" }}>
+            <div style={{ position: "absolute", inset: 0, borderRadius: 24, background: "radial-gradient(ellipse at center, rgba(0,200,150,0.08) 0%, transparent 65%)", filter: "blur(40px)", transform: "scale(1.06)" }} />
+            <div
+              style={{ position: "relative", borderRadius: 20, border: "1px solid rgba(0,200,150,0.15)", background: "rgba(0,0,0,0.5)", backdropFilter: "blur(20px)", padding: 24, transition: "all 0.35s ease" }}
+              onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(0,220,160,0.3)"; e.currentTarget.style.transform = "translateY(-4px)"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.borderColor = "rgba(0,200,150,0.15)"; e.currentTarget.style.transform = "translateY(0)"; }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 18 }}>
+                {["rgba(239,68,68,0.5)", "rgba(234,179,8,0.5)", "rgba(34,197,94,0.5)"].map((c, i) => (
+                  <div key={i} style={{ width: 11, height: 11, borderRadius: "50%", background: c }} />
+                ))}
+                <span style={{ marginLeft: "auto", fontSize: 11, fontFamily: "monospace", color: "rgba(0,220,160,0.4)" }}>zynk.app/home</span>
+              </div>
+              {[
+                { msg: "faraz posted a new reel", time: "just now" },
+                { msg: "3 new messages from your network", time: "2m ago" },
+                { msg: "Your post got 24 reactions", time: "5m ago" },
+                { msg: "alex started following you", time: "12m ago" },
+              ].map((item, i) => (
+                <div
+                  key={i}
+                  style={{
+                    display: "flex", alignItems: "center", gap: 12,
+                    borderRadius: 12, padding: "12px 16px", marginBottom: 8,
+                    background: "rgba(0,200,150,0.04)",
+                    border: "1px solid rgba(0,200,150,0.08)",
+                    animation: `fadeUp 0.5s ease ${0.65 + i * 0.07}s both`,
+                    transition: "background 0.2s, border-color 0.2s", cursor: "default",
+                  }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(0,200,150,0.1)"; e.currentTarget.style.borderColor = "rgba(0,200,150,0.2)"; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(0,200,150,0.04)"; e.currentTarget.style.borderColor = "rgba(0,200,150,0.08)"; }}
+                >
+                  <div style={{ width: 28, height: 28, borderRadius: "50%", background: "rgba(0,200,150,0.15)", border: "1px solid rgba(0,200,150,0.25)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, color: "rgba(0,220,160,0.9)", flexShrink: 0 }}>Z</div>
+                  <span style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", letterSpacing: "-0.01em" }}>{item.msg}</span>
+                  <span style={{ marginLeft: "auto", fontSize: 11, color: "rgba(0,200,150,0.4)", flexShrink: 0 }}>{item.time}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── Discover / Stats ── */}
+        <section ref={discoverRef} style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 28px 80px", scrollMarginTop: 80 }}>
+          <FadeIn>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", borderRadius: 18, border: "1px solid rgba(0,200,150,0.12)", overflow: "hidden", backdropFilter: "blur(12px)" }}>
+              {[{ val: "10k+", label: "Early signups" }, { val: "Real-time", label: "Socket messaging" }, { val: "100%", label: "Free forever" }].map((s, i) => (
+                <div
+                  key={s.label}
+                  style={{ padding: "40px 28px", textAlign: "center", background: "rgba(0,0,0,0.3)", borderRight: i < 2 ? "1px solid rgba(0,200,150,0.1)" : "none", transition: "background 0.3s", cursor: "default" }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(0,200,150,0.07)"; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(0,0,0,0.3)"; }}
+                >
+                  <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.04em", color: "rgba(0,220,160,0.95)", marginBottom: 8 }}>{s.val}</div>
+                  <div style={{ fontSize: 12, color: "rgba(255,255,255,0.35)", letterSpacing: "0.02em" }}>{s.label}</div>
+                </div>
+              ))}
+            </div>
+          </FadeIn>
+        </section>
+
+        {/* ── Features ── */}
+        <section ref={featuresRef} style={{ maxWidth: 1100, margin: "0 auto", padding: "40px 28px 80px", scrollMarginTop: 80 }}>
+          <FadeIn>
+            <div style={S.label}>Features</div>
+            <h2 style={S.h2}>Everything you need.</h2>
+          </FadeIn>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 10 }}>
+            {FEATURES.map((f, i) => (
+              <FadeIn key={f.title} delay={i * 60} from={i % 2 === 0 ? "left" : "right"}>
+                <div
+                  style={{ ...S.card, padding: "28px 26px", height: "100%" }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = "rgba(0,200,150,0.07)";
+                    e.currentTarget.style.borderColor = "rgba(0,220,160,0.25)";
+                    e.currentTarget.style.transform = "translateY(-6px)";
+                    e.currentTarget.style.boxShadow = "0 24px 60px rgba(0,0,0,0.7), 0 0 30px rgba(0,200,150,0.06)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = "rgba(0,0,0,0.35)";
+                    e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)";
+                    e.currentTarget.style.transform = "translateY(0)";
+                    e.currentTarget.style.boxShadow = "none";
+                  }}
+                >
+                  <div style={{ width: 32, height: 32, borderRadius: 8, background: "rgba(0,200,150,0.1)", border: "1px solid rgba(0,200,150,0.2)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18 }}>
+                    <div style={{ width: 14, height: 14, borderRadius: 3, background: "rgba(0,220,160,0.6)" }} />
+                  </div>
+                  <h3 style={{ fontSize: 14, fontWeight: 700, letterSpacing: "-0.025em", color: "#fff", margin: "0 0 10px" }}>{f.title}</h3>
+                  <p style={{ fontSize: 13, lineHeight: 1.65, color: "rgba(255,255,255,0.38)", letterSpacing: "-0.005em", margin: 0 }}>{f.desc}</p>
+                </div>
+              </FadeIn>
+            ))}
+          </div>
+        </section>
+
+        {/* ── Creators ── */}
+        <section ref={creatorsRef} style={{ maxWidth: 1100, margin: "0 auto", padding: "40px 28px 80px", scrollMarginTop: 80 }}>
+          <FadeIn>
+            <div style={S.label}>For Creators</div>
+            <h2 style={S.h2}>Three steps. That's it.</h2>
+          </FadeIn>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 10 }}>
+            {STEPS.map((s, i) => (
+              <FadeIn key={s.num} delay={i * 100}>
+                <div
+                  style={{ ...S.card, padding: "32px 28px", position: "relative", overflow: "hidden" }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = "rgba(0,200,150,0.07)";
+                    e.currentTarget.style.borderColor = "rgba(0,220,160,0.25)";
+                    e.currentTarget.style.transform = "translateY(-6px)";
+                    e.currentTarget.style.boxShadow = "0 24px 60px rgba(0,0,0,0.7)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = "rgba(0,0,0,0.35)";
+                    e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)";
+                    e.currentTarget.style.transform = "translateY(0)";
+                    e.currentTarget.style.boxShadow = "none";
+                  }}
+                >
+                  <div style={{ position: "absolute", top: 0, right: 0, width: 80, height: 80, background: "radial-gradient(circle at top right, rgba(0,200,150,0.08), transparent 70%)" }} />
+                  <div style={{ fontSize: 52, fontWeight: 900, letterSpacing: "-0.06em", lineHeight: 1, marginBottom: 20, color: "rgba(0,220,160,0.15)" }}>{s.num}</div>
+                  <h3 style={{ fontSize: 15, fontWeight: 700, letterSpacing: "-0.025em", margin: "0 0 10px", color: "#fff" }}>{s.title}</h3>
+                  <p style={{ fontSize: 13, lineHeight: 1.65, color: "rgba(255,255,255,0.38)", letterSpacing: "-0.005em", margin: 0 }}>{s.desc}</p>
+                </div>
+              </FadeIn>
+            ))}
+          </div>
+        </section>
+
+        {/* ── FAQ ── */}
+        <section ref={faqRef} style={{ maxWidth: 680, margin: "0 auto", padding: "40px 28px 80px", scrollMarginTop: 80 }}>
+          <FadeIn>
+            <div style={S.label}>FAQ</div>
+            <h2 style={S.h2}>Common questions.</h2>
+          </FadeIn>
+          <FadeIn delay={80}>
+            <div style={{ borderRadius: 18, border: "1px solid rgba(0,200,150,0.1)", background: "rgba(0,0,0,0.4)", backdropFilter: "blur(12px)", padding: "0 24px" }}>
+              {FAQS.map((item) => <FAQItem key={item.q} q={item.q} a={item.a} />)}
+            </div>
+          </FadeIn>
+        </section>
+
+        {/* ── Changelog ── */}
+        <section ref={changelogRef} style={{ maxWidth: 680, margin: "0 auto", padding: "40px 28px 80px", scrollMarginTop: 80 }}>
+          <FadeIn>
+            <div style={S.label}>Changelog</div>
+            <h2 style={S.h2}>What's shipped.</h2>
+          </FadeIn>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {CHANGELOG.map((c, i) => (
+              <FadeIn key={c.version} delay={i * 80}>
+                <div
+                  style={{ ...S.card, padding: "18px 22px", display: "flex", alignItems: "center", gap: 18 }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(0,200,150,0.07)"; e.currentTarget.style.borderColor = "rgba(0,220,160,0.22)"; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(0,0,0,0.35)"; e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(0,220,160,0.9)", background: "rgba(0,200,150,0.1)", border: "1px solid rgba(0,200,150,0.2)", borderRadius: 8, padding: "4px 10px", flexShrink: 0 }}>{c.version}</div>
+                  <div style={{ fontSize: 13, color: "rgba(255,255,255,0.55)", letterSpacing: "-0.01em", flex: 1 }}>{c.note}</div>
+                  <div style={{ fontSize: 11, color: "rgba(0,200,150,0.35)", flexShrink: 0 }}>{c.date}</div>
+                </div>
+              </FadeIn>
+            ))}
+          </div>
+        </section>
+
+        {/* ── CTA ── */}
+        <FadeIn>
+          <section style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 28px 80px" }}>
+            <div
+              style={{ borderRadius: 24, padding: "80px 32px", border: "1px solid rgba(0,200,150,0.15)", background: "rgba(0,0,0,0.4)", backdropFilter: "blur(16px)", textAlign: "center", position: "relative", overflow: "hidden", transition: "border-color 0.4s, background 0.4s" }}
+              onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(0,220,160,0.3)"; e.currentTarget.style.background = "rgba(0,200,150,0.06)"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.borderColor = "rgba(0,200,150,0.15)"; e.currentTarget.style.background = "rgba(0,0,0,0.4)"; }}
+            >
+              <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 0%, rgba(0,200,150,0.07) 0%, transparent 65%)", pointerEvents: "none" }} />
+              <div style={{ position: "relative", zIndex: 1 }}>
+                <h2 style={{ fontSize: "clamp(28px, 5vw, 48px)", fontWeight: 800, letterSpacing: "-0.05em", marginBottom: 14, lineHeight: 1.05, color: "#fff" }}>Ready to join Zynk?</h2>
+                <p style={{ fontSize: 14, color: "rgba(255,255,255,0.35)", margin: "0 auto 40px", maxWidth: 400, letterSpacing: "-0.01em", lineHeight: 1.6 }}>
+                  Free. Fast. Built for creators who are done settling for average.
+                </p>
+                <Link
+                  to="/auth?mode=signup"
+                  style={{ display: "inline-block", fontSize: 14, fontWeight: 700, color: "#fff", padding: "14px 44px", borderRadius: 100, background: "linear-gradient(135deg, rgba(0,200,150,0.85), rgba(0,180,220,0.85))", textDecoration: "none", letterSpacing: "-0.015em", transition: "all 0.3s ease", boxShadow: "0 0 30px rgba(0,200,150,0.25)" }}
+                  onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.05) translateY(-2px)"; e.currentTarget.style.boxShadow = "0 0 50px rgba(0,200,150,0.5), 0 16px 50px rgba(0,0,0,0.5)"; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.transform = "scale(1) translateY(0)"; e.currentTarget.style.boxShadow = "0 0 30px rgba(0,200,150,0.25)"; }}
+                >
+                  Create your account
+                </Link>
+              </div>
+            </div>
+          </section>
+        </FadeIn>
+
+        {/* ── Footer ── */}
+        <footer style={{ maxWidth: 1100, margin: "0 auto", padding: "24px 28px 40px", borderTop: "1px solid rgba(0,200,150,0.08)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ width: 28, height: 28, background: "linear-gradient(135deg, rgba(0,200,150,0.9), rgba(0,180,220,0.9))", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontStyle: "italic", fontSize: 13, color: "#fff" }}>Z</div>
+              <span style={{ fontSize: 12, color: "rgba(255,255,255,0.2)" }}>© 2026 Zynk Corp.</span>
+            </div>
+            <div style={{ display: "flex", gap: 24 }}>
+              {[{ label: "Log In", to: "/auth?mode=login" }, { label: "Sign Up", to: "/auth?mode=signup" }].map((l) => (
+                <Link key={l.label} to={l.to}
+                  style={{ fontSize: 12, color: "rgba(255,255,255,0.28)", textDecoration: "none", transition: "color 0.2s" }}
+                  onMouseEnter={(e) => { e.currentTarget.style.color = "rgba(0,220,160,0.8)"; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.color = "rgba(255,255,255,0.28)"; }}
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </footer>
+      </main>
+
+      <style>{`
+        @keyframes fadeUp { from { opacity:0; transform:translateY(30px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes breatheGlow { 0%,100%{opacity:0.5;} 50%{opacity:1;} }
+        @keyframes letterFloat { 0%,100%{transform:translateY(0px);} 50%{transform:translateY(-5px);} }
+        @keyframes shimmerLine { 0%,100%{opacity:0.4;width:30%;} 50%{opacity:1;width:55%;} }
+        html { scroll-behavior: smooth; }
+        * { box-sizing: border-box; }
+      `}</style>
+    </div>
+  );
+}

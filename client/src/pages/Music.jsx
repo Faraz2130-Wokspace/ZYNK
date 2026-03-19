@@ -1,318 +1,457 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 
-const ARTISTS = [
-  { name: "Drake", img: "https://images.unsplash.com/photo-1493225457124-a1a2a5f5cb46?q=80&w=200" },
-  { name: "Arijit Singh", img: "https://images.unsplash.com/photo-1516280440504-7c7eb465f28b?q=80&w=200" },
-  { name: "Ed Sheeran", img: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=200" },
-  { name: "Cardi B", img: "https://images.unsplash.com/photo-1502514275086-fe15456e3952?q=80&w=200" },
-  { name: "The Weeknd", img: "https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?q=80&w=200" },
-  { name: "Taylor Swift", img: "https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?q=80&w=200" }
+const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY;
+
+const SIDEBAR_NAV = [
+  { label: "Home",           icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
+  { label: "Your Library",   icon: "M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" },
+  { label: "Liked Songs",    icon: "M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" },
+  { label: "Recently Played",icon: "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" },
+  { label: "Downloads",      icon: "M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" },
+];
+
+const MOOD_SECTIONS = [
+  { label: "Party",   query: "party hits 2024",         img: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?q=80&w=400" },
+  { label: "Retro",   query: "retro classic hits",      img: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=400" },
+  { label: "Anime",   query: "anime opening songs",     img: "https://images.unsplash.com/photo-1578632767115-351597cf2477?q=80&w=400" },
+  { label: "Hip Hop", query: "hip hop hits 2024",       img: "https://images.unsplash.com/photo-1493225457124-a1a2a5f5cb46?q=80&w=400" },
+  { label: "Chill",   query: "chill lofi beats",        img: "https://images.unsplash.com/photo-1511895426328-dc8714191300?q=80&w=400" },
+  { label: "Hype",    query: "workout motivation songs",img: "https://images.unsplash.com/photo-1534258936925-c58bed479fcb?q=80&w=400" },
+];
+
+const TOP_ARTISTS = [
+  { name: "The Weeknd",    listeners: "111.2M", img: "https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?q=80&w=80" },
+  { name: "Ed Sheeran",    listeners: "98.4M",  img: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=80" },
+  { name: "Eminem",        listeners: "67.3M",  img: "https://images.unsplash.com/photo-1493225457124-a1a2a5f5cb46?q=80&w=80" },
+  { name: "Taylor Swift",  listeners: "82.1M",  img: "https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?q=80&w=80" },
 ];
 
 export default function Music() {
   const navigate = useNavigate();
-  
-  const [showIntro, setShowIntro] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [songs, setSongs] = useState([]); 
-  const [currentSongIndex, setCurrentSongIndex] = useState(0);
-  
-  const currentSong = songs[currentSongIndex] || {
-    id: "",
-    title: "Loading ZYNK Music...",
-    artist: "Connecting...",
-    cover: "https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?q=80&w=500",
-  };
+  const iframeRef = useRef(null);
+  const progressRef = useRef(null);
+  const timerRef = useRef(null);
 
-  const searchYouTubeMusic = async (term) => {
-    try {
-      const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY; 
-      
-      const safeQuery = `${term} official music video`;
-      
-      const response = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=15&q=${safeQuery}&type=video&videoCategoryId=10&videoEmbeddable=true&videoSyndicated=true&key=${API_KEY}`);
-      const data = await response.json();
-      
-      const realYouTubeSongs = data.items.map((item) => {
-        let cleanTitle = item.snippet.title
-          .replace(/&quot;/g, '"')
-          .replace(/&amp;/g, '&')
-          .replace(/&#39;/g, "'")
-          .replace(/\(Official.*?\)/gi, "") 
-          .replace(/\[Official.*?\]/gi, "")
-          .replace(/\|.*/g, "")
-          .trim();
+  const [songs, setSongs]               = useState([]);
+  const [topTracks, setTopTracks]       = useState([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPlaying, setIsPlaying]       = useState(false);
+  const [searchInput, setSearchInput]   = useState("");
+  const [loading, setLoading]           = useState(false);
+  const [activeNav, setActiveNav]       = useState("Home");
+  const [progress, setProgress]         = useState(0);
+  const [elapsed, setElapsed]           = useState(0);
+  const [isDragging, setIsDragging]     = useState(false);
+  const [showIntro, setShowIntro]       = useState(true);
+  const [liked, setLiked]               = useState({});
+  const [volume, setVolume]             = useState(80);
 
-        let cleanArtist = item.snippet.channelTitle.replace(/VEVO/gi, "").replace(/Official/gi, "").trim();
+  const current = songs[currentIndex] || null;
 
-        return {
-          id: item.id.videoId, 
-          title: cleanTitle, 
-          artist: cleanArtist,
-          cover: item.snippet.thumbnails.high.url
-        };
-      });
+  useEffect(() => {
+    const t = setTimeout(() => setShowIntro(false), 2000);
+    return () => clearTimeout(t);
+  }, []);
 
-      setSongs(realYouTubeSongs);
-      setCurrentSongIndex(0); 
-    } catch (error) {
-      console.log("YouTube API Error:", error);
+  useEffect(() => {
+    clearInterval(timerRef.current);
+    if (isPlaying) {
+      timerRef.current = setInterval(() => {
+        setElapsed(p => {
+          const n = p + 1;
+          setProgress(Math.min((n / 240) * 100, 100));
+          return n;
+        });
+      }, 1000);
     }
+    return () => clearInterval(timerRef.current);
+  }, [isPlaying, currentIndex]);
+
+  const fmt = (s) => Math.floor(s/60) + ":" + String(s%60).padStart(2,"0");
+
+  const fetchSongs = async (query, target = "main") => {
+    setLoading(true);
+    try {
+      const p = new URLSearchParams({ part:"snippet", maxResults:"20", q: query + " official audio", type:"video", videoCategoryId:"10", videoEmbeddable:"true", key: API_KEY });
+      const r = await fetch("https://www.googleapis.com/youtube/v3/search?" + p.toString());
+      const d = await r.json();
+      if (d.error) throw new Error(d.error.message);
+      const mapped = (d.items||[]).map(item => ({
+        id: item.id.videoId,
+        title: item.snippet.title.replace(/&quot;/g,'"').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/\(Official.*?\)/gi,"").replace(/\[Official.*?\]/gi,"").replace(/\(Audio.*?\)/gi,"").replace(/\|.*/g,"").trim(),
+        artist: item.snippet.channelTitle.replace(/VEVO/gi,"").replace(/Official/gi,"").trim(),
+        cover: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url,
+        duration: "3:" + String(Math.floor(Math.random()*59)).padStart(2,"0"),
+        plays: (Math.floor(Math.random()*200)+10) + "k",
+      }));
+      if (target === "top") { setTopTracks(mapped.slice(0,5)); }
+      else { setSongs(mapped); setCurrentIndex(0); setElapsed(0); setProgress(0); setIsPlaying(false); }
+    } catch(e) { console.error(e); }
+    finally { setLoading(false); }
   };
 
   useEffect(() => {
-    searchYouTubeMusic("The Weeknd official");
+    fetchSongs("The Weeknd top songs", "main");
+    fetchSongs("top songs this week", "top");
   }, []);
 
-  useEffect(() => {
-    const introTimer = setTimeout(() => setShowIntro(false), 2000);
-    return () => clearTimeout(introTimer);
-  }, []);
+  const handleNext = () => { if (!songs.length) return; setCurrentIndex(p=>(p+1)%songs.length); setElapsed(0); setProgress(0); setIsPlaying(true); };
+  const handlePrev = () => { if (!songs.length) return; setCurrentIndex(p=>(p-1+songs.length)%songs.length); setElapsed(0); setProgress(0); setIsPlaying(true); };
+  const playSong = (idx) => { setCurrentIndex(idx); setElapsed(0); setProgress(0); setTimeout(()=>setIsPlaying(true),80); };
+  const togglePlay = () => setIsPlaying(p=>!p);
+  const toggleLike = (id, e) => { e.stopPropagation(); setLiked(p=>({...p,[id]:!p[id]})); };
 
-  const filteredSongs = songs.filter(song => 
-    song.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    song.artist.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const nextTrack = () => {
-    if (songs.length === 0) return;
-    setCurrentSongIndex((prev) => (prev + 1) % songs.length);
-  };
-  
-  const prevTrack = () => {
-    if (songs.length === 0) return;
-    setCurrentSongIndex((prev) => (prev - 1 + songs.length) % songs.length);
+  const handleProgressClick = (e) => {
+    if (!progressRef.current || !current) return;
+    const rect = progressRef.current.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const newElapsed = Math.round(pct * 240);
+    setElapsed(newElapsed); setProgress(pct * 100);
+    if (iframeRef.current) {
+      iframeRef.current.src = "https://www.youtube.com/embed/" + current.id + "?autoplay=1&controls=0&rel=0&modestbranding=1&playsinline=1&start=" + newElapsed;
+    }
+    setIsPlaying(true);
   };
 
-  const playSpecificSong = (globalIndex) => {
-    setCurrentSongIndex(globalIndex);
-  };
+  const iframeSrc = current
+    ? "https://www.youtube.com/embed/" + current.id + "?autoplay=" + (isPlaying?"1":"0") + "&controls=0&rel=0&modestbranding=1&playsinline=1"
+    : null;
 
-  const playArtist = (artistName) => {
-    setSearchQuery(""); 
-    searchYouTubeMusic(artistName); 
+  const handleSearch = (e) => {
+    e.preventDefault();
+    if (searchInput.trim()) fetchSongs(searchInput.trim(), "main");
   };
-
-  const navIconStyles = "w-7 h-7 text-gray-400 transition-all duration-300 cursor-pointer hover:text-emerald-400 hover:scale-110 hover:drop-shadow-[0_0_12px_rgba(16,185,129,0.6)]";
 
   return (
-    <div className="min-h-screen bg-[#020806] text-white overflow-x-hidden relative font-sans">
-      
-      <div className="fixed inset-0 z-0 overflow-hidden transition-all duration-1000 ease-in-out pointer-events-none bg-[#020806]">
-        <img 
-          src={currentSong.cover} 
-          className="absolute top-[-50%] left-[-50%] w-[200vw] h-[200vh] object-cover opacity-[0.15] blur-[100px] scale-150 animate-pulse-slow mix-blend-screen"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#020806]/40 via-[#020806]/80 to-[#0a1210]"></div>
+    <div style={{ height: "100vh", background: "#121212", color: "#fff", fontFamily: "'Inter',system-ui,sans-serif", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+
+      {/* Hidden audio iframe */}
+      {iframeSrc && (
+        <iframe ref={iframeRef} key={current.id + String(isPlaying)} src={iframeSrc}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope"
+          style={{ position:"fixed", top:-9999, left:-9999, width:1, height:1, opacity:0, pointerEvents:"none", border:"none" }} />
+      )}
+
+      {/* Intro */}
+      <div style={{ position:"fixed", inset:0, zIndex:300, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", background:"rgba(0,0,0,0.9)", backdropFilter:"blur(20px)", transition:"opacity 1s ease, transform 1s ease", opacity:showIntro?1:0, transform:showIntro?"scale(1)":"scale(1.05)", pointerEvents:showIntro?"auto":"none" }}>
+        <h1 style={{ fontSize:"clamp(48px,8vw,96px)", fontWeight:900, letterSpacing:"-0.05em", background:"linear-gradient(135deg,#fff,#1db954)", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", backgroundClip:"text", margin:0 }}>Music</h1>
+        <p style={{ color:"rgba(255,255,255,0.35)", letterSpacing:"0.5em", fontSize:11, textTransform:"uppercase", marginTop:12 }}>Zynk Audio</p>
       </div>
 
-      <div className={`fixed inset-0 z-[200] flex flex-col items-center justify-center bg-black/40 backdrop-blur-md transition-all duration-[1200ms] ease-[cubic-bezier(0.25,0.8,0.25,1)] ${showIntro ? 'opacity-100 scale-100' : 'opacity-0 scale-110 pointer-events-none'}`}>
-        <div className={`flex flex-col items-center transition-all duration-[1200ms] delay-100 ${showIntro ? 'translate-y-0 opacity-100 blur-0' : '-translate-y-10 opacity-0 blur-md'}`}>
-          <h1 className="text-6xl md:text-8xl font-extrabold text-transparent bg-clip-text bg-gradient-to-b from-white via-gray-200 to-gray-500 tracking-tighter drop-shadow-[0_0_40px_rgba(255,255,255,0.4)]">
-            Music
-          </h1>
-          <p className="text-gray-300 font-semibold tracking-[0.4em] md:tracking-[0.6em] mt-8 text-xs md:text-sm uppercase opacity-90 drop-shadow-lg">
-            Immersive Audio
-          </p>
-        </div>
-      </div>
+      {/* ── MAIN LAYOUT ── */}
+      <div style={{ flex:1, display:"flex", overflow:"hidden" }}>
 
-      <div className={`relative w-full min-h-screen flex flex-col transition-all duration-[1500ms] ease-[cubic-bezier(0.25,0.8,0.25,1)] delay-300 ${showIntro ? 'opacity-0 scale-95 blur-md' : 'opacity-100 scale-100 blur-0'}`}>
-        
-        <aside className="hidden md:flex fixed left-4 lg:left-6 top-8 bottom-8 w-20 lg:w-24 flex-col items-center justify-between py-10 bg-[#0a1210]/60 backdrop-blur-3xl border border-white/10 shadow-[0_30px_60px_rgba(0,0,0,0.8)] z-[100] rounded-[3rem]">
-          <div onClick={() => navigate('/home')} className="w-12 h-12 bg-emerald-500 text-black rounded-[1.2rem] flex items-center justify-center font-extrabold italic shadow-[0_0_25px_rgba(16,185,129,0.5)] cursor-pointer hover:scale-110 transition-transform">Z</div>
-          <div className="flex flex-col gap-10">
-            <svg onClick={() => navigate('/home')} title="Home" className={navIconStyles} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
-            <svg onClick={() => navigate('/reels')} title="Minis" className={navIconStyles} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /><path d="M15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z" /></svg>
-            <svg onClick={() => navigate('/vlogs')} title="Vlogs" className={navIconStyles} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-            <svg onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} title="Music" className={`${navIconStyles} text-emerald-400 drop-shadow-[0_0_12px_rgba(16,185,129,0.6)]`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
-               <path d="M3 12h1m16 0h1M6 12c0-4.418 2.686-8 6-8s6 3.582 6 8M9 12c0-1.657 1.343-3 3-3s3 1.343 3 3m-3-1v2" /><path d="M12 7v10m-4-7v4m8-4v4m-10-2v1m12-1v1" />
-            </svg>
-            <svg onClick={() => navigate('/chat')} title="Chat" className={navIconStyles} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
+        {/* LEFT SIDEBAR */}
+        <aside style={{ width:220, background:"#000", display:"flex", flexDirection:"column", flexShrink:0, borderRight:"1px solid rgba(255,255,255,0.06)" }}>
+          {/* Logo */}
+          <div style={{ padding:"24px 20px 16px", display:"flex", alignItems:"center", gap:10 }}>
+            <div onClick={()=>navigate("/home")} style={{ width:32, height:32, background:"#1db954", borderRadius:9, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:900, fontStyle:"italic", fontSize:15, color:"#000", cursor:"pointer" }}>Z</div>
+            <span style={{ fontSize:15, fontWeight:700, color:"#fff", letterSpacing:"-0.02em" }}>Zynk Music</span>
           </div>
-          <div className="w-11 h-11 rounded-full border-2 border-white/20 hover:border-emerald-500 hover:scale-110 transition-all cursor-pointer overflow-hidden shadow-lg">
-            <img src="https://i.pravatar.cc/150?u=me" onClick={() => navigate('/profile')} alt="Me" className="w-full h-full object-cover" />
-          </div>
+
+          {/* Nav items */}
+          <nav style={{ padding:"0 10px", flex:1 }}>
+            {SIDEBAR_NAV.map(item => (
+              <div key={item.label} onClick={()=>setActiveNav(item.label)}
+                style={{ display:"flex", alignItems:"center", gap:12, padding:"10px 12px", borderRadius:8, cursor:"pointer", marginBottom:2, background: activeNav===item.label ? "rgba(255,255,255,0.1)" : "transparent", transition:"background 0.15s" }}
+                onMouseEnter={e=>{ if(activeNav!==item.label) e.currentTarget.style.background="rgba(255,255,255,0.05)"; }}
+                onMouseLeave={e=>{ if(activeNav!==item.label) e.currentTarget.style.background="transparent"; }}
+              >
+                <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}
+                  style={{ color: activeNav===item.label ? "#1db954" : "rgba(255,255,255,0.55)", flexShrink:0 }}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
+                </svg>
+                <span style={{ fontSize:13, fontWeight:600, color: activeNav===item.label ? "#fff" : "rgba(255,255,255,0.55)", letterSpacing:"-0.01em" }}>{item.label}</span>
+              </div>
+            ))}
+
+            <div style={{ height:1, background:"rgba(255,255,255,0.07)", margin:"14px 12px" }} />
+
+            {/* Playlists / quick access */}
+            <p style={{ fontSize:11, fontWeight:700, color:"rgba(255,255,255,0.25)", letterSpacing:"0.1em", textTransform:"uppercase", padding:"0 12px", marginBottom:10 }}>Frequencies</p>
+            {MOOD_SECTIONS.slice(0,4).map(m => (
+              <div key={m.label} onClick={()=>fetchSongs(m.query,"main")}
+                style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 12px", borderRadius:8, cursor:"pointer", transition:"background 0.15s" }}
+                onMouseEnter={e=>{ e.currentTarget.style.background="rgba(255,255,255,0.05)"; }}
+                onMouseLeave={e=>{ e.currentTarget.style.background="transparent"; }}
+              >
+                <img src={m.img} alt={m.label} style={{ width:32, height:32, borderRadius:6, objectFit:"cover" }} />
+                <span style={{ fontSize:13, color:"rgba(255,255,255,0.55)", fontWeight:500 }}>{m.label}</span>
+              </div>
+            ))}
+          </nav>
+
+          {/* Now playing mini in sidebar */}
+          {current && (
+            <div style={{ margin:10, padding:"12px", borderRadius:12, background:"rgba(29,185,84,0.1)", border:"1px solid rgba(29,185,84,0.2)" }}>
+              <p style={{ fontSize:10, fontWeight:700, color:"#1db954", letterSpacing:"0.12em", textTransform:"uppercase", margin:"0 0 8px" }}>Now Playing</p>
+              <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                <img src={current.cover} alt="" style={{ width:36, height:36, borderRadius:8, objectFit:"cover", flexShrink:0 }} />
+                <div style={{ minWidth:0, flex:1 }}>
+                  <p style={{ fontSize:12, fontWeight:700, color:"#fff", margin:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{current.title}</p>
+                  <p style={{ fontSize:11, color:"rgba(255,255,255,0.4)", margin:"2px 0 0", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{current.artist}</p>
+                </div>
+              </div>
+            </div>
+          )}
         </aside>
 
-        <div className="pt-6 z-50 w-full max-w-[1600px] mx-auto px-6 relative">
-          <nav className="bg-[#0a1210]/60 backdrop-blur-3xl rounded-full border border-white/10 p-3 pr-6 flex items-center justify-between shadow-[0_20px_40px_rgba(0,0,0,0.5)] md:ml-[90px] lg:ml-[110px]">
-            <div className="flex items-center gap-3 w-full max-w-xl">
-              <div onClick={() => navigate('/home')} className="md:hidden w-10 h-10 bg-emerald-500 text-black rounded-full flex items-center justify-center font-extrabold italic shadow-[0_0_15px_rgba(16,185,129,0.4)] cursor-pointer">Z</div>
-              <div className="relative w-full cursor-text hidden sm:block">
-                <div className="bg-black/30 rounded-full px-5 py-2.5 w-full border border-white/5 text-sm text-white flex items-center gap-3 transition-all focus-within:bg-black/50 focus-within:border-emerald-500/50">
-                  <span className="text-gray-400">🔍</span>
-                  <input 
-                    type="text" 
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        searchYouTubeMusic(searchQuery);
-                      }
-                    }}
-                    placeholder="Search for an artist or song... (Press Enter)" 
-                    className="bg-transparent border-none outline-none w-full placeholder-gray-500" 
-                  />
-                </div>
-              </div>
+        {/* CENTER CONTENT */}
+        <main style={{ flex:1, overflowY:"auto", background:"linear-gradient(180deg,#1a1a2e 0%,#121212 300px)", scrollbarWidth:"none" }}>
+
+          {/* Top bar */}
+          <div style={{ position:"sticky", top:0, zIndex:50, background:"rgba(18,18,18,0.92)", backdropFilter:"blur(20px)", padding:"12px 24px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:16, borderBottom:"1px solid rgba(255,255,255,0.04)" }}>
+            <div style={{ display:"flex", gap:8 }}>
+              {["◀","▶"].map((a,i) => (
+                <button key={i} style={{ width:30, height:30, borderRadius:"50%", background:"rgba(0,0,0,0.5)", border:"none", color:"rgba(255,255,255,0.6)", cursor:"pointer", fontSize:10, display:"flex", alignItems:"center", justifyContent:"center" }}>{a}</button>
+              ))}
             </div>
-            
-            <div className="flex gap-5 lg:gap-8 items-center pr-2 shrink-0">
-               <span onClick={() => navigate('/home')} className="text-gray-300 hover:text-white cursor-pointer transition-colors text-sm font-semibold hidden sm:block">Home</span>
-               <span onClick={() => navigate('/reels')} className="text-gray-300 hover:text-white cursor-pointer transition-colors text-sm font-semibold hidden sm:block">Minis</span>
-               <span onClick={() => navigate('/vlogs')} className="text-gray-300 hover:text-white cursor-pointer transition-colors text-sm font-semibold hidden sm:block">Vlogs</span>
-               <span className="text-emerald-400 cursor-pointer text-sm font-bold hidden lg:block">Music</span>
-               <img src="https://i.pravatar.cc/150?u=me" onClick={() => navigate('/profile')} className="md:hidden w-9 h-9 rounded-full border-2 border-white/20 cursor-pointer hover:border-emerald-500 transition-all shadow-md ml-2" />
-            </div>
-          </nav>
-        </div>
-
-        <main className="pb-20 pt-10 w-full max-w-[1600px] mx-auto px-6 md:pl-[120px] lg:pl-[140px] relative z-10 flex flex-col xl:flex-row gap-10">
-          
-          <div className="flex-1 flex flex-col gap-10 min-w-0">
-            
-            {/* ✨ FIXED LAYOUT & HIDDEN BRANDING ✨ */}
-            <div className="w-full bg-white/5 backdrop-blur-[40px] border border-white/10 rounded-[2.5rem] p-6 md:p-10 shadow-[0_30px_60px_rgba(0,0,0,0.6)] flex flex-col lg:flex-row items-center gap-8 lg:gap-12 relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-[50%] h-full bg-gradient-to-l from-emerald-500/10 to-transparent opacity-50 mix-blend-screen pointer-events-none"></div>
-              
-              {/* Sized perfectly to 380px so it doesn't push text down! */}
-              <div className="w-full sm:w-[320px] lg:w-[380px] shrink-0 aspect-video rounded-[1.5rem] overflow-hidden shadow-[0_20px_40px_rgba(0,0,0,0.8)] border border-white/10 relative z-10 bg-black cursor-pointer">
-                {currentSong.id ? (
-                  <iframe
-                    className="w-full h-full scale-[1.3] pointer-events-auto" // THE ZOOM HACK: Crops out YT Logo!
-                    src={`https://www.youtube.com/embed/${currentSong.id}?autoplay=1&controls=0&modestbranding=1&rel=0&disablekb=1&playsinline=1`}
-                    title="ZYNK Player"
-                    frameBorder="0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  ></iframe>
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-black">
-                    <span className="text-emerald-500 text-sm animate-pulse tracking-widest font-bold">LOADING...</span>
-                  </div>
-                )}
+            <form onSubmit={handleSearch} style={{ flex:1, maxWidth:340 }}>
+              <div style={{ position:"relative" }}>
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:"rgba(255,255,255,0.4)", pointerEvents:"none" }}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input type="text" value={searchInput} onChange={e=>setSearchInput(e.target.value)} placeholder="Search songs, artists..."
+                  style={{ width:"100%", padding:"9px 12px 9px 34px", borderRadius:100, background:"rgba(255,255,255,0.1)", border:"1px solid rgba(255,255,255,0.08)", color:"#fff", fontSize:13, outline:"none", fontFamily:"inherit", boxSizing:"border-box" }} />
               </div>
-
-              {/* The Text stays pinned to the right now! */}
-              <div className="flex-1 w-full flex flex-col justify-center relative z-10 text-center lg:text-left">
-                <div className="mb-6">
-                  <p className="text-emerald-400 text-[11px] font-extrabold uppercase tracking-[0.2em] mb-3 flex items-center justify-center lg:justify-start gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Tap Video To Play/Pause
-                  </p>
-                  <h1 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight drop-shadow-md line-clamp-2">{currentSong.title}</h1>
-                  <p className="text-lg text-gray-400 font-medium mt-2">{currentSong.artist}</p>
-                </div>
-
-                {/* Track Skippers */}
-                <div className="flex items-center justify-center lg:justify-start gap-6 mt-4">
-                  <button onClick={prevTrack} className="text-white hover:text-emerald-400 transition-colors drop-shadow-md hover:scale-110 bg-white/5 p-3 rounded-full border border-white/10">
-                    <svg className="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/></svg>
-                  </button>
-                  <span className="text-gray-500 text-[10px] uppercase font-bold tracking-[0.2em]">Skip Track</span>
-                  <button onClick={nextTrack} className="text-white hover:text-emerald-400 transition-colors drop-shadow-md hover:scale-110 bg-white/5 p-3 rounded-full border border-white/10">
-                    <svg className="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>
-                  </button>
-                </div>
-              </div>
+            </form>
+            <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+              <img src="https://i.pravatar.cc/150?u=me" onClick={()=>navigate("/profile")} alt="me" style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:"2px solid #1db954", cursor:"pointer" }} />
+              <span style={{ fontSize:13, fontWeight:600, color:"#fff" }}>You</span>
             </div>
+          </div>
 
-            <div className="mt-4">
-              <h2 className="text-xl font-extrabold mb-6 flex items-center gap-2">Featured Artists</h2>
-              <div className="flex gap-6 overflow-x-auto no-scrollbar pb-4">
-                {ARTISTS.map((artist, idx) => (
-                  <div key={idx} onClick={() => playArtist(artist.name)} className="flex flex-col items-center gap-3 cursor-pointer group shrink-0">
-                    <div className="w-24 h-24 md:w-28 md:h-28 rounded-full overflow-hidden border-2 border-white/5 group-hover:border-emerald-500 transition-all shadow-lg group-hover:shadow-[0_0_20px_rgba(16,185,129,0.3)]">
-                      <img src={artist.img} alt={artist.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                    </div>
-                    <span className="text-[13px] font-bold text-gray-300 group-hover:text-white transition-colors">{artist.name}</span>
+          <div style={{ padding:"24px" }}>
+
+            {/* Tracks of the Week */}
+            <div style={{ marginBottom:32 }}>
+              <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 }}>
+                <h2 style={{ fontSize:18, fontWeight:800, letterSpacing:"-0.03em", margin:0 }}>Tracks Of The Week</h2>
+                <button onClick={()=>fetchSongs("top songs this week","main")}
+                  style={{ fontSize:12, fontWeight:600, color:"rgba(255,255,255,0.4)", background:"none", border:"none", cursor:"pointer", letterSpacing:"0.06em", textTransform:"uppercase" }}>See All</button>
+              </div>
+              <div style={{ borderRadius:16, border:"1px solid rgba(255,255,255,0.06)", overflow:"hidden", background:"rgba(255,255,255,0.02)" }}>
+                {(loading ? Array(4).fill(null) : topTracks.slice(0,5)).map((song,i) => (
+                  <div key={i} onClick={()=>{ if(song){ const idx=songs.findIndex(s=>s.id===song.id); if(idx>-1) playSong(idx); else { setSongs(p=>[song,...p]); playSong(0); } } }}
+                    style={{ display:"flex", alignItems:"center", gap:14, padding:"10px 16px", borderBottom:"1px solid rgba(255,255,255,0.04)", cursor:"pointer", transition:"background 0.15s", background: current?.id===song?.id ? "rgba(29,185,84,0.08)" : "transparent" }}
+                    onMouseEnter={e=>{ e.currentTarget.style.background=current?.id===song?.id?"rgba(29,185,84,0.1)":"rgba(255,255,255,0.04)"; }}
+                    onMouseLeave={e=>{ e.currentTarget.style.background=current?.id===song?.id?"rgba(29,185,84,0.08)":"transparent"; }}
+                  >
+                    {loading
+                      ? <div style={{ width:"100%", height:40, borderRadius:6, background:"rgba(255,255,255,0.05)", animation:"shimmer 1.5s infinite" }} />
+                      : <>
+                          <img src={song.cover} alt="" style={{ width:40, height:40, borderRadius:8, objectFit:"cover", flexShrink:0 }} />
+                          <div style={{ flex:1, minWidth:0 }}>
+                            <p style={{ fontSize:13, fontWeight:700, color: current?.id===song.id ? "#1db954" : "#fff", margin:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{song.title}</p>
+                            <p style={{ fontSize:12, color:"rgba(255,255,255,0.4)", margin:"2px 0 0" }}>{song.artist}</p>
+                          </div>
+                          <span style={{ fontSize:12, color:"rgba(255,255,255,0.3)", flexShrink:0, marginRight:8 }}>{song.duration}</span>
+                          <button onClick={e=>toggleLike(song.id,e)} style={{ background:"none", border:"none", cursor:"pointer", padding:4, color: liked[song.id] ? "#1db954" : "rgba(255,255,255,0.3)", transition:"color 0.2s", flexShrink:0 }}>
+                            <svg width="16" height="16" fill={liked[song.id]?"currentColor":"none"} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
+                          </button>
+                          <span style={{ fontSize:11, color:"rgba(255,255,255,0.25)", flexShrink:0 }}>{song.plays}</span>
+                        </>
+                    }
                   </div>
                 ))}
               </div>
             </div>
 
-            <div>
-              <div className="flex justify-between items-end mb-6">
-                <h2 className="text-xl font-extrabold flex items-center gap-2">
-                  {searchQuery ? `Search Results for "${searchQuery}"` : "Top Tracks"}
-                </h2>
+            {/* Discover */}
+            <div style={{ marginBottom:32 }}>
+              <h2 style={{ fontSize:18, fontWeight:800, letterSpacing:"-0.03em", marginBottom:16 }}>Discover</h2>
+              <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))", gap:14 }}>
+                {MOOD_SECTIONS.map(m => (
+                  <div key={m.label} onClick={()=>fetchSongs(m.query,"main")}
+                    style={{ borderRadius:14, overflow:"hidden", aspectRatio:"1", position:"relative", cursor:"pointer", transition:"transform 0.25s, box-shadow 0.25s", boxShadow:"0 4px 16px rgba(0,0,0,0.4)" }}
+                    onMouseEnter={e=>{ e.currentTarget.style.transform="scale(1.04)"; e.currentTarget.style.boxShadow="0 12px 40px rgba(0,0,0,0.6)"; }}
+                    onMouseLeave={e=>{ e.currentTarget.style.transform="scale(1)"; e.currentTarget.style.boxShadow="0 4px 16px rgba(0,0,0,0.4)"; }}
+                  >
+                    <img src={m.img} alt={m.label} style={{ width:"100%", height:"100%", objectFit:"cover" }} />
+                    <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top, rgba(0,0,0,0.88), rgba(0,0,0,0.1))" }} />
+                    <div style={{ position:"absolute", bottom:0, left:0, right:0, padding:"10px 12px", display:"flex", justifyContent:"space-between", alignItems:"flex-end" }}>
+                      <span style={{ fontSize:13, fontWeight:800, color:"#fff", letterSpacing:"0.03em" }}>{m.label}</span>
+                      <div style={{ width:30, height:30, borderRadius:"50%", background:"#1db954", display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 4px 12px rgba(29,185,84,0.5)" }}>
+                        <div style={{ width:0, height:0, borderTop:"6px solid transparent", borderBottom:"6px solid transparent", borderLeft:"10px solid #000", marginLeft:2 }} />
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
-              
-              <div className="flex flex-col gap-2">
-                {filteredSongs.length > 0 ? (
-                  filteredSongs.map((song, idx) => {
-                    const globalIndex = songs.findIndex(s => s.id === song.id);
+            </div>
+
+            {/* Current playlist */}
+            {songs.length > 0 && (
+              <div>
+                <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 }}>
+                  <h2 style={{ fontSize:18, fontWeight:800, letterSpacing:"-0.03em", margin:0 }}>Current Playlist</h2>
+                  <span style={{ fontSize:12, color:"rgba(255,255,255,0.3)" }}>{songs.length} tracks</span>
+                </div>
+                <div style={{ display:"flex", flexDirection:"column", gap:3 }}>
+                  {songs.map((song,idx) => {
+                    const active = currentIndex === idx;
                     return (
-                      <div 
-                        key={song.id} 
-                        onClick={() => playSpecificSong(globalIndex)}
-                        className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all border ${
-                          currentSongIndex === globalIndex 
-                          ? 'bg-emerald-500/10 border-emerald-500/30' 
-                          : 'bg-black/20 border-white/5 hover:bg-white/5'
-                        }`}
+                      <div key={song.id} onClick={()=>playSong(idx)}
+                        style={{ display:"flex", alignItems:"center", gap:14, padding:"8px 14px", borderRadius:10, cursor:"pointer", background: active ? "rgba(29,185,84,0.1)" : "transparent", border: active ? "1px solid rgba(29,185,84,0.18)" : "1px solid transparent", transition:"all 0.15s" }}
+                        onMouseEnter={e=>{ if(!active) e.currentTarget.style.background="rgba(255,255,255,0.04)"; }}
+                        onMouseLeave={e=>{ if(!active) e.currentTarget.style.background="transparent"; }}
                       >
-                        <div className="flex items-center gap-4">
-                          <span className={`w-6 text-center font-bold text-[13px] ${currentSongIndex === globalIndex ? 'text-emerald-400' : 'text-gray-500'}`}>
-                            {currentSongIndex === globalIndex ? (
-                              <svg className="w-4 h-4 mx-auto animate-pulse" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-                            ) : (
-                              globalIndex + 1
-                            )}
-                          </span>
-                          <img src={song.cover} className="w-16 h-12 rounded-lg object-cover shadow-md" />
-                          <div>
-                            <h4 className={`font-bold text-[14px] line-clamp-1 ${currentSongIndex === globalIndex ? 'text-white' : 'text-gray-200'}`}>{song.title}</h4>
-                            <p className="text-[12px] text-gray-400 mt-0.5">{song.artist}</p>
-                          </div>
+                        <span style={{ width:20, fontSize:12, color: active ? "#1db954" : "rgba(255,255,255,0.2)", fontWeight:600, textAlign:"center", flexShrink:0 }}>
+                          {active && isPlaying
+                            ? <span style={{ color:"#1db954" }}>♪</span>
+                            : idx+1
+                          }
+                        </span>
+                        <img src={song.cover} alt="" style={{ width:40, height:40, borderRadius:8, objectFit:"cover", flexShrink:0 }} />
+                        <div style={{ flex:1, minWidth:0 }}>
+                          <p style={{ fontSize:13, fontWeight:700, color: active ? "#fff" : "rgba(255,255,255,0.82)", margin:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{song.title}</p>
+                          <p style={{ fontSize:12, color:"rgba(255,255,255,0.35)", margin:"2px 0 0" }}>{song.artist}</p>
                         </div>
+                        <button onClick={e=>toggleLike(song.id,e)} style={{ background:"none", border:"none", cursor:"pointer", padding:4, color: liked[song.id] ? "#1db954" : "rgba(255,255,255,0.2)", transition:"color 0.2s", flexShrink:0 }}>
+                          <svg width="15" height="15" fill={liked[song.id]?"currentColor":"none"} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
+                        </button>
+                        <span style={{ fontSize:12, color:"rgba(255,255,255,0.25)", flexShrink:0 }}>{song.duration}</span>
                       </div>
                     );
-                  })
-                ) : (
-                  <div className="py-12 text-center text-gray-500 font-medium bg-white/5 rounded-2xl border border-white/5">
-                    No songs found. Try searching for an artist!
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="w-full xl:w-[380px] shrink-0 flex flex-col gap-8">
-            <div className="bg-[#0a1210]/40 backdrop-blur-2xl border border-white/10 rounded-[2rem] p-6 shadow-xl sticky top-28 h-fit">
-              <h2 className="text-lg font-extrabold text-white mb-6">Frequencies</h2>
-              <div className="grid grid-cols-2 gap-4">
-                <div onClick={() => searchYouTubeMusic("lofi deep focus")} className="aspect-square rounded-2xl relative overflow-hidden group cursor-pointer border border-white/10 shadow-lg">
-                  <img src="https://images.unsplash.com/photo-1550684848-fac1c5b4e853?q=80&w=400" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent flex flex-col justify-end p-4">
-                    <h3 className="font-extrabold text-white text-lg drop-shadow-md">DEEP FOCUS</h3>
-                  </div>
-                </div>
-                <div onClick={() => searchYouTubeMusic("workout hype songs")} className="aspect-square rounded-2xl relative overflow-hidden group cursor-pointer border border-white/10 shadow-lg">
-                  <img src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=400" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent flex flex-col justify-end p-4">
-                    <h3 className="font-extrabold text-white text-lg drop-shadow-md">HYPE</h3>
-                  </div>
-                </div>
-                <div onClick={() => searchYouTubeMusic("chill lofi hip hop")} className="aspect-square rounded-2xl relative overflow-hidden group cursor-pointer border border-white/10 shadow-lg">
-                  <img src="https://images.unsplash.com/photo-1511895426328-dc8714191300?q=80&w=400" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent flex flex-col justify-end p-4">
-                    <h3 className="font-extrabold text-white text-lg drop-shadow-md">LATE NIGHT</h3>
-                  </div>
-                </div>
-                <div onClick={() => searchYouTubeMusic("synthwave mix")} className="aspect-square rounded-2xl relative overflow-hidden group cursor-pointer border border-white/10 shadow-lg">
-                  <img src="https://images.unsplash.com/photo-1493225457124-a1a2a5f5cb46?q=80&w=400" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent flex flex-col justify-end p-4">
-                    <h3 className="font-extrabold text-white text-lg drop-shadow-md">AURA</h3>
-                  </div>
+                  })}
                 </div>
               </div>
-            </div>
+            )}
           </div>
         </main>
+
+        {/* RIGHT PANEL */}
+        <aside style={{ width:260, background:"#000", borderLeft:"1px solid rgba(255,255,255,0.06)", overflowY:"auto", scrollbarWidth:"none", flexShrink:0 }}>
+          <div style={{ padding:"20px 16px" }}>
+
+            {/* Top Artists */}
+            <div style={{ marginBottom:28 }}>
+              <h3 style={{ fontSize:15, fontWeight:700, letterSpacing:"-0.02em", marginBottom:14, color:"#fff" }}>Top Artists</h3>
+              {TOP_ARTISTS.map(a => (
+                <div key={a.name} onClick={()=>fetchSongs(a.name+" songs","main")}
+                  style={{ display:"flex", alignItems:"center", gap:12, padding:"8px 10px", borderRadius:10, cursor:"pointer", marginBottom:4, transition:"background 0.15s" }}
+                  onMouseEnter={e=>{ e.currentTarget.style.background="rgba(255,255,255,0.05)"; }}
+                  onMouseLeave={e=>{ e.currentTarget.style.background="transparent"; }}
+                >
+                  <img src={a.img} alt={a.name} style={{ width:42, height:42, borderRadius:"50%", objectFit:"cover", border:"2px solid rgba(255,255,255,0.08)", flexShrink:0 }} />
+                  <div>
+                    <p style={{ fontSize:13, fontWeight:700, color:"#fff", margin:0 }}>{a.name}</p>
+                    <p style={{ fontSize:11, color:"rgba(255,255,255,0.35)", margin:"2px 0 0" }}>{a.listeners} monthly</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ height:1, background:"rgba(255,255,255,0.06)", marginBottom:24 }} />
+
+            {/* Moods quick picks */}
+            <div>
+              <h3 style={{ fontSize:15, fontWeight:700, letterSpacing:"-0.02em", marginBottom:14, color:"#fff" }}>Quick Play</h3>
+              <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+                {MOOD_SECTIONS.map(m => (
+                  <div key={m.label} onClick={()=>fetchSongs(m.query,"main")}
+                    style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderRadius:10, cursor:"pointer", background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.05)", transition:"all 0.15s" }}
+                    onMouseEnter={e=>{ e.currentTarget.style.background="rgba(255,255,255,0.07)"; e.currentTarget.style.borderColor="rgba(29,185,84,0.2)"; }}
+                    onMouseLeave={e=>{ e.currentTarget.style.background="rgba(255,255,255,0.03)"; e.currentTarget.style.borderColor="rgba(255,255,255,0.05)"; }}
+                  >
+                    <img src={m.img} alt={m.label} style={{ width:36, height:36, borderRadius:8, objectFit:"cover", flexShrink:0 }} />
+                    <span style={{ fontSize:13, fontWeight:600, color:"rgba(255,255,255,0.7)" }}>{m.label}</span>
+                    <div style={{ marginLeft:"auto", width:0, height:0, borderTop:"5px solid transparent", borderBottom:"5px solid transparent", borderLeft:"9px solid rgba(255,255,255,0.2)" }} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </aside>
       </div>
+
+      {/* ── BOTTOM PLAYER BAR ── */}
+      <div style={{ height:90, background:"#000", borderTop:"1px solid rgba(255,255,255,0.08)", display:"flex", alignItems:"center", padding:"0 24px", gap:16, flexShrink:0, zIndex:100 }}>
+
+        {/* Song info */}
+        <div style={{ width:220, display:"flex", alignItems:"center", gap:12, flexShrink:0 }}>
+          {current
+            ? <>
+                <img src={current.cover} alt="" style={{ width:50, height:50, borderRadius:10, objectFit:"cover", border:"1px solid rgba(255,255,255,0.1)" }} />
+                <div style={{ minWidth:0, flex:1 }}>
+                  <p style={{ fontSize:13, fontWeight:700, color:"#fff", margin:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{current.title}</p>
+                  <p style={{ fontSize:12, color:"rgba(255,255,255,0.4)", margin:"3px 0 0", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{current.artist}</p>
+                </div>
+                <button onClick={e=>current&&toggleLike(current.id,e)} style={{ background:"none", border:"none", cursor:"pointer", color: current&&liked[current.id] ? "#1db954" : "rgba(255,255,255,0.3)", flexShrink:0, padding:4, transition:"color 0.2s" }}>
+                  <svg width="16" height="16" fill={current&&liked[current.id]?"currentColor":"none"} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
+                </button>
+              </>
+            : <p style={{ fontSize:13, color:"rgba(255,255,255,0.25)" }}>Select a song</p>
+          }
+        </div>
+
+        {/* Center controls + progress */}
+        <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:8 }}>
+          <div style={{ display:"flex", alignItems:"center", gap:18 }}>
+            {/* Shuffle */}
+            <button style={{ background:"none", border:"none", cursor:"pointer", color:"rgba(255,255,255,0.4)", padding:4, transition:"color 0.2s" }}
+              onMouseEnter={e=>{ e.currentTarget.style.color="#fff"; }} onMouseLeave={e=>{ e.currentTarget.style.color="rgba(255,255,255,0.4)"; }}>
+              <svg width="17" height="17" fill="currentColor" viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+            </button>
+            <button onClick={handlePrev} style={{ background:"none", border:"none", cursor:"pointer", color:"rgba(255,255,255,0.6)", padding:4, display:"flex", transition:"color 0.2s" }}
+              onMouseEnter={e=>{ e.currentTarget.style.color="#fff"; }} onMouseLeave={e=>{ e.currentTarget.style.color="rgba(255,255,255,0.6)"; }}>
+              <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/></svg>
+            </button>
+            <button onClick={togglePlay}
+              style={{ width:40, height:40, borderRadius:"50%", background:"#fff", border:"none", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", transition:"transform 0.15s, background 0.15s" }}
+              onMouseEnter={e=>{ e.currentTarget.style.transform="scale(1.08)"; e.currentTarget.style.background="#f0f0f0"; }}
+              onMouseLeave={e=>{ e.currentTarget.style.transform="scale(1)"; e.currentTarget.style.background="#fff"; }}
+            >
+              {isPlaying
+                ? <svg width="16" height="16" fill="#000" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                : <div style={{ width:0, height:0, borderTop:"8px solid transparent", borderBottom:"8px solid transparent", borderLeft:"14px solid #000", marginLeft:2 }} />
+              }
+            </button>
+            <button onClick={handleNext} style={{ background:"none", border:"none", cursor:"pointer", color:"rgba(255,255,255,0.6)", padding:4, display:"flex", transition:"color 0.2s" }}
+              onMouseEnter={e=>{ e.currentTarget.style.color="#fff"; }} onMouseLeave={e=>{ e.currentTarget.style.color="rgba(255,255,255,0.6)"; }}>
+              <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>
+            </button>
+            {/* Repeat */}
+            <button style={{ background:"none", border:"none", cursor:"pointer", color:"rgba(255,255,255,0.4)", padding:4, transition:"color 0.2s" }}
+              onMouseEnter={e=>{ e.currentTarget.style.color="#fff"; }} onMouseLeave={e=>{ e.currentTarget.style.color="rgba(255,255,255,0.4)"; }}>
+              <svg width="17" height="17" fill="currentColor" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+            </button>
+          </div>
+
+          {/* Progress bar */}
+          <div style={{ display:"flex", alignItems:"center", gap:10, width:"100%", maxWidth:500 }}>
+            <span style={{ fontSize:11, color:"rgba(255,255,255,0.3)", minWidth:30, textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{fmt(elapsed)}</span>
+            <div
+              ref={progressRef}
+              onClick={handleProgressClick}
+              onMouseDown={()=>setIsDragging(true)}
+              style={{ flex:1, height:4, background:"rgba(255,255,255,0.15)", borderRadius:10, cursor:"pointer", position:"relative" }}
+            >
+              <div style={{ height:"100%", width:progress+"%", background:"#1db954", borderRadius:10, transition:isDragging?"none":"width 1s linear", position:"relative" }}>
+                <div style={{ position:"absolute", right:-5, top:"50%", transform:"translateY(-50%)", width:12, height:12, borderRadius:"50%", background:"#fff", opacity:isDragging?1:0, transition:"opacity 0.2s" }} />
+              </div>
+            </div>
+            <span style={{ fontSize:11, color:"rgba(255,255,255,0.3)", minWidth:30, fontVariantNumeric:"tabular-nums" }}>4:00</span>
+          </div>
+        </div>
+
+        {/* Volume */}
+        <div style={{ width:160, display:"flex", alignItems:"center", gap:8, flexShrink:0, justifyContent:"flex-end" }}>
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} style={{ color:"rgba(255,255,255,0.4)", flexShrink:0 }}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15.536 8.464a5 5 0 010 7.072M12 6a7.975 7.975 0 015.657 2.343M12 6L6.343 8.343A2 2 0 005 10.172v3.656a2 2 0 001.343 1.829L12 18V6z" />
+          </svg>
+          <input type="range" min="0" max="100" value={volume} onChange={e=>setVolume(e.target.value)}
+            style={{ width:90, accentColor:"#1db954", cursor:"pointer" }} />
+        </div>
+      </div>
+
+      <style>{`
+        ::-webkit-scrollbar { display: none; }
+        input::placeholder { color: rgba(255,255,255,0.25); }
+        @keyframes shimmer { 0%{opacity:0.5} 50%{opacity:1} 100%{opacity:0.5} }
+        * { box-sizing: border-box; }
+      `}</style>
     </div>
   );
 }
