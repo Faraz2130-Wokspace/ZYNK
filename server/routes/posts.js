@@ -1,6 +1,7 @@
 const router = require("express").Router();
-const Post = require("../models/Post");
 const multer = require("multer");
+const postController = require("../controllers/post.controller");
+const { verifyToken } = require("../middleware/auth.middleware");
 
 // 1. Tell Multer where to save the images and how to name them
 const storage = multer.diskStorage({
@@ -14,34 +15,14 @@ const storage = multer.diskStorage({
 
 const upload = multer({ storage: storage });
 
-// 2. CREATE A POST 
-router.post("/", upload.single("media"), async (req, res) => {
-  try {
-    const newPost = new Post({
-      type: req.body.type,
-      caption: req.body.caption,
-      media: req.file ? req.file.filename : "", 
-    });
-
-    const savedPost = await newPost.save();
-    res.status(200).json(savedPost);
-    console.log("📸 Post successfully saved to MongoDB!");
-
-  } catch (err) {
-    res.status(500).json(err);
-    console.log("Error saving post:", err);
-  }
-});
+// 2. CREATE A POST
+router.post("/", verifyToken, upload.single("media"), postController.createPost);
 
 // 3. GET ALL POSTS (This is the new route for your Home Feed!)
-router.get("/", async (req, res) => {
-  try {
-    // .find() grabs everything, .sort({ createdAt: -1 }) puts the newest posts at the very top!
-    const posts = await Post.find().sort({ createdAt: -1 });
-    res.status(200).json(posts);
-  } catch (err) {
-    res.status(500).json(err);
-  }
-});
+router.get("/", postController.getPosts);
+
+router.put("/like/:id", verifyToken, postController.likePost);
+
+router.post("/comment/:id", verifyToken, postController.commentPost);
 
 module.exports = router;

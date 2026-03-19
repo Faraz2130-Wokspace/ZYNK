@@ -1,5 +1,28 @@
 {
+  "name": "zynk",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
   "dependencies": {
     "bcryptjs": "^3.0.3"
-  }
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev:all": "concurrently \"cd client && npm run dev\" \"cd server && node index.js\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/faraz2130/ZYNK.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/faraz2130/ZYNK/issues"
+  },
+  "homepage": "https://github.com/faraz2130/ZYNK#readme"
 }

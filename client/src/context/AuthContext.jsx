@@ -1,38 +1,43 @@
 import React, { createContext, useContext, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { loginUser, registerUser } from "../services/auth.service.js";
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
-  // --- HARDCODED DEV USER (BYPASS ENABLED) ---
-  const [user, setUser] = useState({
-    id: "dev_id_123",
-    username: "FarazDev",
-    email: "dev@zynk.com",
-    profilePicture: ""
+  const [user, setUser] = useState(() => {
+    const stored = localStorage.getItem("user");
+    return stored ? JSON.parse(stored) : null;
   });
-  const [token, setToken] = useState("dev_token_bypass");
-  const [loading, setLoading] = useState(false); // No loading, instant access
-  
-  const navigate = useNavigate();
+  const [token, setToken] = useState(() => localStorage.getItem("token") || "");
+  const [loading, setLoading] = useState(false);
 
-  // Mock Login (Does nothing but redirect)
   const login = async (payload) => {
-    console.log("Dev Login Bypass");
-    navigate("/home");
+    try {
+      const data = await loginUser(payload);
+      setUser(data);
+      setToken(data.token);
+      localStorage.setItem("user", JSON.stringify(data));
+      localStorage.setItem("token", data.token);
+      return data;
+    } catch (error) {
+      throw error;
+    }
   };
 
-  // Mock Register
   const register = async (payload) => {
-    console.log("Dev Register Bypass");
-    navigate("/home");
+    try {
+      const data = await registerUser(payload);
+      return data;
+    } catch (error) {
+      throw error;
+    }
   };
 
   const logout = () => {
-    // Ideally clear user, but for Dev Mode we might want to stay logged in
-    // setUser(null); 
-    console.log("Logout clicked (Disabled in Dev Mode)");
-    navigate("/login");
+    setUser(null);
+    setToken("");
+    localStorage.removeItem("user");
+    localStorage.removeItem("token");
   };
 
   return (
@@ -41,7 +46,7 @@ export const AuthProvider = ({ children }) => {
         user,
         token,
         loading,
-        isAuthenticated: true, // ALWAYS TRUE
+        isAuthenticated: !!token,
         login,
         register,
         logout,

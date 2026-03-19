@@ -1,112 +1,85 @@
-# ZYNK Project Structure
+# PROJECT_STRUCTURE — ZYNK
 
-## 📁 Project Organization
+This document explains what each folder/file does and how data flows through the app.
 
-This document outlines the organized folder structure of the ZYNK project.
+## Root (`ZYNK/`)
 
-## 🗂️ Root Structure
+- **`client/`**: React (Vite) frontend.
+- **`server/`**: Node/Express API + MongoDB integration.
+- **`package.json`**: Root scripts (includes `dev:all` to run client + server).
+- **`SETUP.md`**: Setup notes and prerequisites.
 
-```
-ZYNK/
-├── server/          # Backend server code
-├── client/          # Frontend React application
-├── README.md        # Project documentation
-└── .gitignore       # Git ignore rules
-```
+## Client (`client/src/`)
 
-## 🖥️ Server Structure (`/server`)
+- **`assets/`**: Static assets (kept as-is).
+- **`components/`**: Reusable UI components.
+  - **`PostCard.jsx`**: Renders a single post card and its media.
+  - **`Navbar.jsx` / `BottomNav.jsx`**: Navigation UI components.
+- **`constants/`**: App-wide constants and static/mock datasets.
+  - **`index.js`**: Shared constants such as API/image base URLs.
+  - **`Database.js`**: Frontend-only mock/static datasets and hydration helpers (not used by live pages currently).
+- **`context/`**: React Context providers.
+  - **`AuthContext.jsx`**: Dev-mode auth context (hardcoded user/token and mock login/register).
+- **`hooks/`**: Reserved for future custom hooks (`.gitkeep` placeholder).
+- **`layouts/`**: Layout wrappers for routing.
+  - **`MainLayout.jsx`**: Main app layout wrapper.
+  - **`AuthLayout.jsx`**: Auth layout wrapper.
+- **`pages/`**: Route-level pages/screens.
+  - **`Home.jsx`**: Fetches and renders the posts feed using the backend.
+  - **`Upload.jsx`**: Submits `FormData` to create a post (supports media).
+  - **`Profile.jsx`**: Shows profile UI; fetches user/posts when `:id` is provided (with fallbacks).
+  - **`Reels.jsx`**: “Minis” vertical feed (mock content).
+  - **`Vlogs.jsx`**: Vlogs grid (mock content).
+  - **`Music.jsx`**: Searches YouTube via `VITE_YOUTUBE_API_KEY` and plays tracks via embed.
+  - **`Chat.jsx`**: Chat UI with local mock state.
+  - **`Settings.jsx`**: Settings dashboard UI.
+  - **`Landing.jsx` / `Login.jsx` / `Register.jsx`**: Entry/auth UI pages.
+- **`routes/`**: Reserved for route configuration (`.gitkeep` placeholder).
+- **`services/`**: Client-side API layer.
+  - **`api.js`**: Axios instance configured with base URL and credentials.
+  - **`auth.service.js`**: Auth API calls (`/auth/register`, `/auth/login`).
+  - **`post.service.js`**: Post API calls (`/posts` create/list, etc.).
+  - **`user.service.js`**: User API calls (declared, but corresponding server route is not present in current code).
+- **`utils/`**: Reserved for future helpers (`.gitkeep` placeholder).
+- **`App.jsx`**: Defines client routes.
+- **`main.jsx`**: Client entry point (mounts the app + router).
+- **`index.css`**: Tailwind directives + global styles.
 
-```
-server/
-├── server.js                    # Main server entry point
-├── .env                         # Environment variables
-├── config/                      # Configuration files
-│   └── db.js                    # Database configuration
-├── controllers/                 # Request handlers
-│   ├── auth.controller.js
-│   ├── user.controller.js
-│   ├── post.controller.js
-│   └── message.controller.js
-├── routes/                      # API routes
-│   ├── auth.routes.js
-│   ├── user.routes.js
-│   ├── post.routes.js
-│   └── message.routes.js
-├── models/                      # Database models
-│   ├── User.model.js
-│   ├── Post.model.js
-│   └── Message.model.js
-├── middleware/                  # Express middleware
-├── services/                    # Business logic services
-└── utils/                       # Utility functions
-```
+## Server (`server/`)
 
-## 💻 Client Structure (`/client/src`)
+- **`index.js`**: Express entry point (middleware, routes, static files, DB connect, listen).
+- **`config/`**
+  - **`db.js`**: MongoDB connection wiring (Mongoose `connect`).
+- **`controllers/`**
+  - **`auth.controller.js`**: Auth request handlers (currently register).
+  - **`post.controller.js`**: Post request handlers (create/list).
+- **`middleware/`**
+  - **`auth.middleware.js`**: Placeholder for future JWT auth middleware.
+  - **`error.middleware.js`**: Global error handler.
+- **`models/`**: Mongoose schemas (kept as-is).
+  - **`user.js`**: User schema/model.
+  - **`post.js`**: Post schema/model.
+- **`routes/`**: Thin Express routers (only wire endpoints → controllers).
+  - **`auth.js`**: Auth routes (register).
+  - **`posts.js`**: Post routes (create with Multer, list).
+- **`public/images/`**: Uploaded media (served via `/images`).
+- **`utils/`**: Reserved for future server helpers (`.gitkeep` placeholder).
 
-```
-client/src/
-├── main.jsx                     # React entry point
-├── App.jsx                      # Main App component
-├── components/                  # Reusable UI components
-│   ├── Navbar.jsx
-│   ├── Sidebar.jsx
-│   ├── PostCard.jsx
-│   ├── CommentSection.jsx
-│   ├── ChatList.jsx
-│   ├── ChatWindow.jsx
-│   ├── NotificationCard.jsx
-│   └── Loader.jsx
-├── pages/                       # Page components
-│   ├── Home.jsx
-│   ├── Profile.jsx
-│   ├── Explore.jsx
-│   ├── Messages.jsx
-│   ├── Notifications.jsx
-│   ├── Login.jsx
-│   ├── Register.jsx
-│   └── CreatePost.jsx
-├── layouts/                     # Layout components
-│   ├── AuthLayout.jsx
-│   └── MainLayout.jsx
-├── contexts/                    # React Context providers
-│   ├── AuthContext.jsx
-│   └── SocketContext.jsx
-├── services/                    # API service functions
-│   ├── api.js
-│   ├── auth.service.js
-│   ├── post.service.js
-│   └── message.service.js
-├── hooks/                       # Custom React hooks
-├── routes/                      # Route configuration
-├── utils/                       # Utility functions
-└── assets/                      # Static assets (images, etc.)
-```
+## Data Flow (client → server → database → back)
 
-## 📝 Organization Principles
+### Fetching the home feed
 
-### Server Organization:
-- **Controllers**: Handle HTTP requests and responses
-- **Routes**: Define API endpoints and route handlers
-- **Models**: Database schema and model definitions
-- **Config**: Configuration files (database, environment)
-- **Middleware**: Express middleware functions
-- **Services**: Business logic layer
-- **Utils**: Helper functions
+1. **Client**: `Home.jsx` calls `getPostsRequest()` from `client/src/services/post.service.js`.
+2. **Client API layer**: `post.service.js` uses the Axios instance from `services/api.js` (base URL `http://localhost:5001/api`).
+3. **Server**: `server/index.js` routes `/api/posts` → `server/routes/posts.js`.
+4. **Controller**: `post.controller.js` runs `Post.find().sort({ createdAt: -1 })`.
+5. **Database**: MongoDB returns documents via Mongoose.
+6. **Response**: Server responds with JSON array of posts; client renders them with `PostCard`.
 
-### Client Organization:
-- **Components**: Reusable UI components
-- **Pages**: Full page components (routes)
-- **Layouts**: Layout wrappers for pages
-- **Contexts**: React Context providers for state management
-- **Services**: API communication layer
-- **Hooks**: Custom React hooks
-- **Utils**: Helper functions
-- **Assets**: Static files (images, fonts, etc.)
+### Uploading a post with media
 
-## ✅ Benefits of This Structure
+1. **Client**: `Upload.jsx` builds a `FormData` payload and submits via `createPostRequest()`.
+2. **Server**: `routes/posts.js` uses Multer `upload.single("media")` to save the file under `server/public/images`.
+3. **Controller**: `createPost` stores `type`, `caption`, and (if present) `req.file.filename` in MongoDB.
+4. **Client render**: `PostCard` builds the media URL as `http://localhost:5001/images/<filename>` so the browser can load the static file.
 
-1. **Separation of Concerns**: Clear separation between frontend and backend
-2. **Scalability**: Easy to add new features and modules
-3. **Maintainability**: Easy to locate and update files
-4. **Team Collaboration**: Clear structure for multiple developers
-5. **Best Practices**: Follows industry-standard folder organization

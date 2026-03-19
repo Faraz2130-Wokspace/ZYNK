@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { IMAGE_BASE_URL } from "../constants/index.js";
 
 export default function PostCard({ post, onProfileClick }) {
   const [isLiked, setIsLiked] = useState(false);
@@ -38,7 +39,7 @@ export default function PostCard({ post, onProfileClick }) {
       {post.media && (
         <div className="relative w-full rounded-[2rem] overflow-hidden border border-white/10 shadow-inner bg-black/50">
           <img 
-            src={`http://localhost:5001/images/${post.media}`} 
+            src={`${IMAGE_BASE_URL}/${post.media}`} 
             alt="Post" 
             className="w-full h-auto max-h-[600px] object-cover group-hover:scale-[1.02] transition-transform duration-700 ease-out" 
           />

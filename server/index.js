@@ -1,12 +1,15 @@
 const express = require('express');
 const cors = require('cors');
-const mongoose = require('mongoose'); 
 const path = require('path'); // ADDED THIS: To handle file paths
 require('dotenv').config(); 
 
 // Import the Routes
 const authRoute = require('./routes/auth');
 const postRoute = require('./routes/posts'); 
+const userRoute = require("./routes/users");
+const { connectDB } = require("./config/db");
+const { errorHandler } = require("./middleware/error.middleware");
+const { healthCheck } = require("./utils/healthcheck");
 
 const app = express();
 
@@ -23,17 +26,17 @@ app.use('/images', express.static(path.join(__dirname, 'public/images')));
 // Routes
 app.use('/api/auth', authRoute); 
 app.use('/api/posts', postRoute); 
-
-// Database Connection
-console.log("Checking for database link..."); 
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('MongoDB is successfully connected! 🗄️'))
-  .catch((err) => console.log('Database connection error:', err));
+app.use("/api/users", userRoute);
+app.get("/api/health", healthCheck);
 
 // Test Route
 app.get('/', (req, res) => {
   res.send('Zynk Server is Flying! 🚀');
 });
+
+connectDB();
+
+app.use(errorHandler);
 
 const PORT = 5001; 
 app.listen(PORT, () => {
