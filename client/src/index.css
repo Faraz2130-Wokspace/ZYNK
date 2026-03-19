@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply bg-background text-slate-100 antialiased;
+  margin: 0;
+  padding: 0;
+}
+
+/* Custom Glass Effect Class */
+.glass-card {
+  @apply bg-slate-800/60 backdrop-blur-md border border-slate-700/50 rounded-xl;
+}
+
+/* Hide Scrollbar for Reels/Vlogs but allow scrolling */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
