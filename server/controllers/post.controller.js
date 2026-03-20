@@ -6,18 +6,23 @@ const { successResponse, errorResponse } = require("../utils/apiResponse");
 // 2. CREATE A POST
 async function createPost(req, res) {
   try {
+    if (!req.user?.id) {
+      return errorResponse(res, "Unauthorized", 401);
+    }
+
     const newPost = new Post({
-      type: req.body.type,
-      caption: req.body.caption,
+      userId: req.user.id,
+      type: req.body.type || "post",
+      caption: req.body.caption || "",
       media: req.file ? req.file.filename : "",
     });
 
     const savedPost = await newPost.save();
+    console.log("📸 Post saved to MongoDB:", savedPost._id);
     return successResponse(res, savedPost);
-    console.log("📸 Post successfully saved to MongoDB!");
   } catch (err) {
+    console.error("❌ createPost error:", err?.message);
     return errorResponse(res, err?.message || "Server Error", 500);
-    console.log("Error saving post:", err);
   }
 }
 
