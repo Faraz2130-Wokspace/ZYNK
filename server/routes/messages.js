@@ -1,9 +1,22 @@
-const router = require("express").Router();
-const { verifyToken } = require("../middleware/auth.middleware");
-const messageController = require("../controllers/message.controller");
+const mongoose = require("mongoose");
 
-router.get("/:userId", verifyToken, messageController.getMessages);
-router.post("/", verifyToken, messageController.sendMessage);
+const messageSchema = new mongoose.Schema(
+  {
+    senderId:   { type: String, required: true },
+    receiverId: { type: String, required: true },
+    text:       { type: String, default: "" },
 
-module.exports = router;
+    // Shared post card — populated when user shares a post to chat
+    postShare: {
+      postId:   { type: String },
+      caption:  { type: String },
+      mediaUrl: { type: String },
+      type:     { type: String, enum: ["post", "reel", "vlog"] },
+      username: { type: String },
+      avatar:   { type: String },
+    },
+  },
+  { timestamps: true }
+);
 
+module.exports = mongoose.model("Message", messageSchema);

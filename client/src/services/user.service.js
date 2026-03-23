@@ -1,5 +1,14 @@
 import api from "./api.js";
 
+export const getAllUsers = async () => {
+  try {
+    const response = await api.get("/users");
+    return response.data?.data || response.data || [];
+  } catch (error) {
+    return [];
+  }
+};
+
 export const getUserRequest = async (id) => {
   const response = await api.get(`/users/${id}`);
   return { ...response, data: response.data?.data || response.data };
@@ -31,4 +40,3 @@ export const searchUsers = async (query) => {
     throw error.response?.data || error.message;
   }
 };
-

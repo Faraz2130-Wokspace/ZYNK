@@ -20,16 +20,22 @@ async function getMessages(req, res) {
 
 async function sendMessage(req, res) {
   try {
-    const { receiverId, text } = req.body;
+    const { receiverId, text, postShare } = req.body;
     const senderId = req.user.id;
 
-    if (!text || !receiverId) {
-      return res.status(400).json({
-        message: "receiverId and text are required",
-      });
+    // Allow either text or postShare — one must be present
+    if (!receiverId) {
+      return res.status(400).json({ message: "receiverId is required" });
+    }
+    if (!text && !postShare) {
+      return res.status(400).json({ message: "text or postShare is required" });
     }
 
-    const message = new Message({ senderId, receiverId, text });
+    const messageData = { senderId, receiverId };
+    if (text)      messageData.text      = text;
+    if (postShare) messageData.postShare = postShare;
+
+    const message = new Message(messageData);
     await message.save();
 
     return res.status(201).json({ success: true, data: message });
@@ -39,4 +45,3 @@ async function sendMessage(req, res) {
 }
 
 module.exports = { getMessages, sendMessage };
-

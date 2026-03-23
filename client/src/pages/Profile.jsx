@@ -1,263 +1,489 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { getUserRequest } from "../services/user.service.js";
+import { useAuth } from "../context/AuthContext.jsx";
+import { getUserRequest, followUser, getAllUsers } from "../services/user.service.js";
 import { getPostsRequest } from "../services/post.service.js";
-import PostCard from "../components/PostCard.jsx";
 
-export default function Profile() {
-  const { id } = useParams();
-  const navigate = useNavigate();
+const IMAGE_BASE_URL = "http://localhost:5001/images";
 
-  // 🚀 ZYNK DUMMY FALLBACK (Matches your dev profile)
-  const authUser = { 
-    id: "132", 
-    username: "FarazDev", 
-    name: "Faraz Syed",
-    email: "dev@zynk.com",
-    followers: "13.5k",
-    following: "345",
-    likes: "11.2k",
-    bio: "Look again at that dot. That's here. That's home. That's us. On it everyone you love, everyone you know... lived out their lives. ✨",
-    profilePic: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=200",
-    cover: "https://images.unsplash.com/photo-1505028108420-56271966212e?q=80&w=1200"
+function fnum(n) {
+  if (!n) return "0";
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+  return String(n);
+}
+function murl(post) {
+  if (!post?.media) return null;
+  return post.media.startsWith("http") ? post.media : `${IMAGE_BASE_URL}/${post.media}`;
+}
+
+/* ── Animated background ── */
+function AnimatedBg() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const c = ref.current; if (!c) return;
+    const ctx = c.getContext("2d");
+    let t = 0, raf;
+    const resize = () => { c.width = window.innerWidth; c.height = window.innerHeight; };
+    resize(); window.addEventListener("resize", resize);
+    const draw = () => {
+      const W = c.width, H = c.height;
+      const bg = ctx.createLinearGradient(0,0,W,H);
+      bg.addColorStop(0,"#0a0f1f"); bg.addColorStop(0.45,"#0f172a"); bg.addColorStop(1,"#020617");
+      ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+      [{cx:0.22+0.04*Math.sin(t*0.38),cy:0.28+0.03*Math.cos(t*0.3),r:W*0.42,c:"rgba(99,102,241,0.13)"},
+       {cx:0.72+0.03*Math.cos(t*0.32),cy:0.62+0.04*Math.sin(t*0.26),r:W*0.38,c:"rgba(139,92,246,0.10)"},
+       {cx:0.5+0.05*Math.sin(t*0.20),cy:0.82+0.02*Math.cos(t*0.45),r:W*0.28,c:"rgba(56,189,248,0.08)"},
+       {cx:0.5,cy:0.45,r:W*0.35,c:"rgba(99,102,241,0.06)"},
+      ].forEach(b=>{
+        const g=ctx.createRadialGradient(b.cx*W,b.cy*H,0,b.cx*W,b.cy*H,b.r);
+        g.addColorStop(0,b.c); g.addColorStop(1,"rgba(0,0,0,0)");
+        ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+      });
+      t+=0.010; raf=requestAnimationFrame(draw);
+    };
+    draw();
+    return ()=>{cancelAnimationFrame(raf);window.removeEventListener("resize",resize);};
+  },[]);
+  return <canvas ref={ref} style={{position:"fixed",inset:0,zIndex:0,pointerEvents:"none"}}/>;
+}
+
+/* ── GlassCard ── */
+function GlassCard({children,style={},onClick,hover=true}){
+  const [hovered,setHovered]=useState(false);
+  return(
+    <div onClick={onClick} onMouseEnter={()=>hover&&setHovered(true)} onMouseLeave={()=>setHovered(false)}
+      style={{borderRadius:18,background:hovered?"rgba(255,255,255,0.10)":"rgba(255,255,255,0.07)",backdropFilter:"blur(32px)",WebkitBackdropFilter:"blur(32px)",border:hovered?"1px solid rgba(99,102,241,0.3)":"1px solid rgba(255,255,255,0.12)",borderTop:"1px solid rgba(255,255,255,0.20)",boxShadow:hovered?"0 12px 40px rgba(0,0,0,0.32),0 0 0 1px rgba(99,102,241,0.12),inset 0 1px 0 rgba(255,255,255,0.18)":"0 8px 28px rgba(0,0,0,0.22),inset 0 1px 0 rgba(255,255,255,0.14)",transform:hovered?"translateY(-2px) scale(1.01)":"translateY(0) scale(1)",transition:"all 0.28s cubic-bezier(0.16,1,0.3,1)",cursor:onClick?"pointer":"default",...style}}>
+      {children}
+    </div>
+  );
+}
+
+/* ── User row inside popup ── */
+function UserRow({u,onMessage,onUnfollow,showUnfollow,navigate}){
+  const av=u.profilePic||u.profilePicture||`https://i.pravatar.cc/40?u=${u._id}`;
+  return(
+    <div style={{display:"flex",alignItems:"center",gap:9,padding:"8px 10px",borderRadius:11,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.07)",marginBottom:5,transition:"background 0.15s"}} onMouseEnter={e=>e.currentTarget.style.background="rgba(255,255,255,0.08)"} onMouseLeave={e=>e.currentTarget.style.background="rgba(255,255,255,0.04)"}>
+      <img src={av} alt="" style={{width:32,height:32,borderRadius:"50%",objectFit:"cover",border:"1.5px solid rgba(99,102,241,0.3)",flexShrink:0,cursor:"pointer"}} onClick={()=>navigate(`/profile/${u._id}`)}/>
+      <div style={{flex:1,minWidth:0}}>
+        <div style={{fontSize:12,fontWeight:700,color:"#fff",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",cursor:"pointer"}} onClick={()=>navigate(`/profile/${u._id}`)}>{u.username||u.name||"User"}</div>
+        <div style={{fontSize:9,color:"rgba(255,255,255,0.28)"}}>{u.email||""}</div>
+      </div>
+      {/* Message button */}
+      <button onClick={()=>onMessage(u)} style={{display:"flex",alignItems:"center",gap:5,padding:"5px 10px",borderRadius:100,background:"rgba(99,102,241,0.15)",border:"1px solid rgba(99,102,241,0.3)",color:"#a5b4fc",fontSize:10,fontWeight:700,cursor:"pointer",fontFamily:"inherit",transition:"all 0.18s",flexShrink:0}} onMouseEnter={e=>{e.currentTarget.style.background="rgba(99,102,241,0.28)";e.currentTarget.style.color="#fff";}} onMouseLeave={e=>{e.currentTarget.style.background="rgba(99,102,241,0.15)";e.currentTarget.style.color="#a5b4fc";}}>
+        <svg width="11" height="11" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+        Msg
+      </button>
+      {showUnfollow&&(
+        <button onClick={()=>onUnfollow(u._id)} style={{padding:"5px 9px",borderRadius:100,background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.1)",color:"rgba(255,255,255,0.4)",fontSize:10,fontWeight:700,cursor:"pointer",fontFamily:"inherit",transition:"all 0.18s",flexShrink:0,marginLeft:3}} onMouseEnter={e=>{e.currentTarget.style.background="rgba(239,68,68,0.14)";e.currentTarget.style.borderColor="rgba(239,68,68,0.3)";e.currentTarget.style.color="#fca5a5";}} onMouseLeave={e=>{e.currentTarget.style.background="rgba(255,255,255,0.05)";e.currentTarget.style.borderColor="rgba(255,255,255,0.1)";e.currentTarget.style.color="rgba(255,255,255,0.4)";}}>
+          Unfollow
+        </button>
+      )}
+    </div>
+  );
+}
+
+/* ── Stat card that opens a popup below itself ── */
+function StatCard({icon,label,value,color,active,onClick,children}){
+  return(
+    <div style={{position:"relative",marginBottom:8}}>
+      <div onClick={onClick} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",borderRadius:14,cursor:"pointer",background:active?"rgba(99,102,241,0.14)":"rgba(255,255,255,0.05)",border:active?"1px solid rgba(99,102,241,0.35)":"1px solid rgba(255,255,255,0.09)",transition:"all 0.2s",boxShadow:active?"0 0 20px rgba(99,102,241,0.18)":"none"}} onMouseEnter={e=>{if(!active){e.currentTarget.style.background="rgba(255,255,255,0.08)";e.currentTarget.style.borderColor="rgba(255,255,255,0.15)";}}} onMouseLeave={e=>{if(!active){e.currentTarget.style.background="rgba(255,255,255,0.05)";e.currentTarget.style.borderColor="rgba(255,255,255,0.09)";}}} >
+        <div style={{width:36,height:36,borderRadius:11,background:active?"rgba(99,102,241,0.22)":"rgba(255,255,255,0.07)",border:active?"1px solid rgba(99,102,241,0.4)":"1px solid rgba(255,255,255,0.1)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0,boxShadow:active?"0 0 14px rgba(99,102,241,0.3)":"none"}}>{icon}</div>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontSize:17,fontWeight:900,color:active?"#a5b4fc":color,letterSpacing:"-0.03em"}}>{value}</div>
+          <div style={{fontSize:9,color:"rgba(255,255,255,0.35)",fontWeight:600,textTransform:"uppercase",letterSpacing:"0.07em",marginTop:1}}>{label}</div>
+        </div>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="2" strokeLinecap="round" style={{transition:"transform 0.2s",transform:active?"rotate(180deg)":"rotate(0deg)",flexShrink:0}}><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+
+      {/* Animated popup panel */}
+      {active&&(
+        <div style={{position:"absolute",top:"calc(100% + 8px)",left:0,right:0,zIndex:100,background:"rgba(8,12,28,0.97)",backdropFilter:"blur(32px)",WebkitBackdropFilter:"blur(32px)",border:"1px solid rgba(99,102,241,0.25)",borderRadius:16,boxShadow:"0 20px 60px rgba(0,0,0,0.7),0 0 0 1px rgba(99,102,241,0.1)",animation:"popDown 0.22s cubic-bezier(0.16,1,0.3,1)",overflow:"hidden"}}>
+          <div style={{padding:"11px 13px 8px",borderBottom:"1px solid rgba(255,255,255,0.07)",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+            <span style={{fontSize:11,fontWeight:800,color:"#fff",letterSpacing:"-0.01em"}}>{label}</span>
+            <span style={{fontSize:13,fontWeight:900,color:"#a5b4fc"}}>{value}</span>
+          </div>
+          <div style={{maxHeight:260,overflowY:"auto",padding:"8px 8px 8px"}}>
+            {children}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Slider ── */
+function Slider({items,start,type,onClose}){
+  const [idx,setIdx]=useState(start||0);
+  const [anim,setAnim]=useState(false);
+  const go=useCallback(d=>{if(anim)return;const n=d==="n"?idx+1:idx-1;if(n<0||n>=items.length)return;setAnim(true);setTimeout(()=>{setIdx(n);setAnim(false);},260);},[idx,items.length,anim]);
+  useEffect(()=>{const h=e=>{if(e.key==="ArrowRight")go("n");if(e.key==="ArrowLeft")go("p");if(e.key==="Escape")onClose();};window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h);},[go,onClose]);
+  const post=items[idx],url=murl(post),isVid=type==="reel"||type==="vlog";
+  const accent=type==="reel"?"#f472b6":type==="vlog"?"#34d399":"#818cf8";
+  return(
+    <div onClick={onClose} style={{position:"fixed",inset:0,zIndex:9999,background:"rgba(0,0,0,0.94)",backdropFilter:"blur(40px)",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+      <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:type==="reel"?360:660,borderRadius:24,background:"#0a0a14",border:"1px solid rgba(255,255,255,0.1)",boxShadow:"0 60px 200px rgba(0,0,0,1)",overflow:"hidden",opacity:anim?0:1,transition:"opacity 0.26s ease"}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"13px 16px 0"}}>
+          <span style={{fontSize:9,fontWeight:800,letterSpacing:"0.1em",textTransform:"uppercase",padding:"2px 9px",borderRadius:100,background:`${accent}20`,color:accent,border:`1px solid ${accent}40`}}>{type}</span>
+          <div style={{display:"flex",alignItems:"center",gap:10}}><span style={{fontSize:10,color:"rgba(255,255,255,0.3)"}}>{idx+1}/{items.length}</span><button onClick={onClose} style={{width:26,height:26,borderRadius:"50%",background:"rgba(255,255,255,0.07)",border:"none",color:"rgba(255,255,255,0.5)",cursor:"pointer",fontSize:12,display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button></div>
+        </div>
+        <div style={{margin:"10px 0 0",position:"relative",aspectRatio:type==="reel"?"9/16":type==="vlog"?"16/9":"1/1",maxHeight:type==="reel"?"72vh":"52vh",overflow:"hidden"}}>
+          {url?isVid?<video src={url} controls autoPlay muted style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>:<img src={url} alt="" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>:<div style={{width:"100%",height:"100%",background:"rgba(255,255,255,0.02)",display:"flex",alignItems:"center",justifyContent:"center",color:"rgba(255,255,255,0.2)",fontSize:13}}>No media</div>}
+          <div style={{position:"absolute",bottom:0,left:0,right:0,height:"30%",background:"linear-gradient(to top,rgba(0,0,0,0.8),transparent)",pointerEvents:"none"}}/>
+        </div>
+        {post?.caption&&<div style={{padding:"10px 16px 14px"}}><p style={{fontSize:13,color:"rgba(255,255,255,0.7)",margin:"0 0 4px",lineHeight:1.5}}>{post.caption}</p><span style={{fontSize:10,color:"rgba(255,255,255,0.3)"}}>♥ {post.likes?.length||0}</span></div>}
+      </div>
+      {idx>0&&<button onClick={e=>{e.stopPropagation();go("p");}} style={{position:"fixed",left:16,top:"50%",transform:"translateY(-50%)",width:42,height:42,borderRadius:"50%",background:"rgba(255,255,255,0.1)",backdropFilter:"blur(12px)",border:"1px solid rgba(255,255,255,0.15)",color:"#fff",cursor:"pointer",fontSize:20,display:"flex",alignItems:"center",justifyContent:"center",zIndex:10000}}>‹</button>}
+      {idx<items.length-1&&<button onClick={e=>{e.stopPropagation();go("n");}} style={{position:"fixed",right:16,top:"50%",transform:"translateY(-50%)",width:42,height:42,borderRadius:"50%",background:"rgba(255,255,255,0.1)",backdropFilter:"blur(12px)",border:"1px solid rgba(255,255,255,0.15)",color:"#fff",cursor:"pointer",fontSize:20,display:"flex",alignItems:"center",justifyContent:"center",zIndex:10000}}>›</button>}
+      {items.length>1&&<div style={{position:"fixed",bottom:20,left:"50%",transform:"translateX(-50%)",display:"flex",gap:5,zIndex:10000}}>{items.map((_,k)=><div key={k} onClick={e=>{e.stopPropagation();setIdx(k);}} style={{height:4,width:k===idx?18:4,borderRadius:100,background:k===idx?accent:"rgba(255,255,255,0.2)",cursor:"pointer",transition:"all 0.3s"}}/>)}</div>}
+    </div>
+  );
+}
+
+/* ── Main ── */
+export default function Profile(){
+  const {id}=useParams();
+  const navigate=useNavigate();
+  const {user:authUser}=useAuth()||{};
+  const isOwn=!id||id===authUser?._id||id===authUser?.id;
+  const uid=id||authUser?._id||authUser?.id;
+
+  const [user,setUser]=useState(null);
+  const [posts,setPosts]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [slider,setSlider]=useState(null);
+  const [openPanel,setOpenPanel]=useState(null); // "followers"|"following"|"likes"|null
+  const [followerUsers,setFollowerUsers]=useState([]);
+  const [followingUsers,setFollowingUsers]=useState([]);
+  const [allUsers,setAllUsers]=useState([]);
+  const [customAvatar,setCustomAvatar]=useState(()=>{try{return localStorage.getItem(`zynk_avatar_${id||"own"}`)||null;}catch{return null;}});
+  const [imgHovered,setImgHovered]=useState(false);
+  const fileInputRef=useRef(null);
+  const panelRef=useRef(null);
+
+  // Close panel on outside click
+  useEffect(()=>{
+    const h=e=>{if(panelRef.current&&!panelRef.current.contains(e.target))setOpenPanel(null);};
+    document.addEventListener("mousedown",h);
+    return()=>document.removeEventListener("mousedown",h);
+  },[]);
+
+  // Load data
+  useEffect(()=>{
+    (async()=>{
+      setLoading(true);
+      try{
+        if(isOwn&&authUser){
+          setUser({username:"zynk_user",bio:"Creator ✨",profilePic:"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=600",followers:[],following:[],...authUser});
+          const[r,users]=await Promise.all([getPostsRequest({userId:authUser._id||authUser.id}),getAllUsers()]);
+          setPosts(r.data?.posts||r.data||[]);
+          setAllUsers(Array.isArray(users)?users:[]);
+        }else if(uid){
+          const[ur,pr,users]=await Promise.all([getUserRequest(uid),getPostsRequest({userId:uid}),getAllUsers()]);
+          const ud=ur.data||ur;
+          setUser({username:"zynk_user",bio:"",profilePic:"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=600",followers:[],following:[],...ud});
+          setPosts(pr.data?.posts||pr.data||[]);
+          setAllUsers(Array.isArray(users)?users:[]);
+        }
+      }catch{setUser({username:"zynk_user",bio:"",profilePic:"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=600",followers:[],following:[]});setPosts([]);}
+      finally{setLoading(false);}
+    })();
+  },[uid,isOwn]);
+
+  // Resolve IDs to full user objects
+  useEffect(()=>{
+    if(!user||!allUsers.length)return;
+    const fIds=Array.isArray(user.followers)?user.followers.map(String):[];
+    const gIds=Array.isArray(user.following)?user.following.map(String):[];
+    setFollowerUsers(allUsers.filter(u=>fIds.includes(String(u._id))));
+    setFollowingUsers(allUsers.filter(u=>gIds.includes(String(u._id))));
+  },[user,allUsers]);
+
+  const handleImageUpload=e=>{
+    const file=e.target.files?.[0];if(!file)return;
+    const reader=new FileReader();
+    reader.onload=ev=>{const d=ev.target.result;setCustomAvatar(d);try{localStorage.setItem(`zynk_avatar_${id||"own"}`,d);}catch{}};
+    reader.readAsDataURL(file);
   };
 
-  const profileUserId = useMemo(() => id || authUser?.id, [id, authUser?.id]);
+  // Follow/unfollow then re-fetch user so lists update live
+  const handleFollow=async targetId=>{
+    try{
+      await followUser(targetId);
+      const ur=await getUserRequest(uid);
+      const ud=ur.data||ur;
+      setUser(prev=>({...prev,...ud}));
+    }catch{}
+  };
 
-  const [user, setUser] = useState(null);
-  const [posts, setPosts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState("photos");
+  // Navigate to chat with this user pre-selected
+  const handleMessage=u=>{
+    navigate(`/chat?userId=${u._id}&userName=${encodeURIComponent(u.username||u.name||"")}`);
+  };
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      if (!id) {
-        setUser(authUser);
-        setLoading(false);
-        return;
-      }
+  const togglePanel=key=>setOpenPanel(prev=>prev===key?null:key);
 
-      try {
-        setError("");
-        const [{ data: userData }, { data: postsData }] = await Promise.all([
-          getUserRequest(profileUserId),
-          getPostsRequest({ userId: profileUserId, limit: 30 }),
-        ]);
-        // Merge backend data with safe fallbacks for the new UI fields
-        setUser({ ...authUser, ...userData });
-        setPosts(postsData?.posts || postsData || []);
-      } catch (err) {
-        setError("Failed to load profile (Backend might be offline)");
-        setUser(authUser); // Fallback to dev profile so UI doesn't break
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProfile();
-  }, [profileUserId, id]);
+  const myPosts=posts.filter(p=>p.type==="post"||!p.type);
+  const myReels=posts.filter(p=>p.type==="reel");
+  const myVlogs=posts.filter(p=>p.type==="vlog");
+  const totalLikes=posts.reduce((a,p)=>a+(p.likes?.length||0),0);
+  const recentPosts=posts.slice(0,3);
+  const fc=Array.isArray(user?.followers)?user.followers.length:(user?.followers||0);
+  const fg=Array.isArray(user?.following)?user.following.length:(user?.following||0);
+  const av=customAvatar||user?.profilePic||user?.profilePicture||`https://i.pravatar.cc/300?u=${uid}`;
+  const name=user?.name||user?.username||"ZYNK User";
+  const handle=user?.username||"zynk_user";
+  const bio=user?.bio||"Creating content, building communities, and living the ZYNK life ✨";
+  const NAV_LINKS=["Home","Reels","Vlogs","Music","Discover","Messages","Settings","Explore","Trending","Upload"];
 
-  // 🚀 SHARED ICON STYLES FOR THE BOTTOM DOCK
-  const navIconStyles = "w-6 h-6 md:w-7 md:h-7 text-gray-400 transition-all duration-300 cursor-pointer hover:text-white hover:scale-110 hover:drop-shadow-[0_0_8px_rgba(255,255,255,0.5)]";
-  const MusicIcon = () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className={navIconStyles} onClick={() => navigate('/music')}>
-      <path d="M3 12h1m16 0h1M6 12c0-4.418 2.686-8 6-8s6 3.582 6 8M9 12c0-1.657 1.343-3 3-3s3 1.343 3 3m-3-1v2" /><path d="M12 7v10m-4-7v4m8-4v4m-10-2v1m12-1v1" />
-    </svg>
+  if(loading)return(
+    <div style={{minHeight:"100vh",background:"#0a0f1f",display:"flex",alignItems:"center",justifyContent:"center"}}>
+      <AnimatedBg/>
+      <div style={{position:"relative",zIndex:10,textAlign:"center"}}>
+        <div style={{width:34,height:34,border:"3px solid rgba(99,102,241,0.15)",borderTop:"3px solid #6366f1",borderRadius:"50%",animation:"sp 0.8s linear infinite",margin:"0 auto 12px"}}/>
+        <p style={{color:"rgba(255,255,255,0.3)",fontSize:12,fontWeight:600}}>Loading profile...</p>
+      </div>
+      <style>{`@keyframes sp{to{transform:rotate(360deg)}}`}</style>
+    </div>
   );
 
-  if (loading) return <div className="min-h-screen bg-[#020806] flex items-center justify-center text-emerald-500 font-bold">Loading ZYNK...</div>;
-  if (!user) return <div className="min-h-screen bg-[#020806] flex items-center justify-center text-red-500 font-bold">User not found</div>;
+  return(
+    <div style={{minHeight:"100vh",fontFamily:"'DM Sans','Sora',system-ui,sans-serif",color:"#fff",position:"relative",overflow:"hidden"}}>
+      <AnimatedBg/>
+      <div style={{position:"fixed",inset:0,zIndex:1,pointerEvents:"none",background:"radial-gradient(ellipse at center,transparent 40%,rgba(2,6,23,0.6) 100%)"}}/>
 
-  return (
-    <div className="min-h-screen bg-transparent text-white overflow-x-hidden relative font-sans pb-32">
-      
-      {/* 🌌 THE ZYNK AURORA BACKGROUND 🌌 */}
-      <div className="fixed inset-0 z-[-1] bg-[#020806] overflow-hidden">
-        <div className="absolute top-[-30%] left-[5%] w-[90vw] h-[70vw] bg-[#0f766e]/30 rounded-[100%] blur-[130px] mix-blend-screen rotate-12"></div>
-        <div className="absolute top-[-10%] left-[-20%] w-[50vw] h-[50vw] bg-[#047857]/40 rounded-full blur-[140px] mix-blend-screen"></div>
-        <div className="absolute top-[40%] right-[-10%] w-[60vw] h-[60vw] bg-[#064e3b]/30 rounded-full blur-[150px] mix-blend-screen"></div>
-        <div className="absolute inset-0 opacity-[0.4] mix-blend-overlay pointer-events-none" style={{ backgroundImage: "url('data:image/svg+xml;utf8,%3Csvg viewBox=%220 0 200 200%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22noiseFilter%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.85%22 numOctaves=%223%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23noiseFilter)%22/%3E%3C/svg%3E')" }}></div>
-      </div>
+      <div style={{position:"relative",zIndex:10,minHeight:"100vh",display:"flex",flexDirection:"column",animation:"fadeUp 0.5s ease both"}}>
 
-      {/* 🌟 1. COVER PHOTO & BACK BUTTON 🌟 */}
-      <div className="relative w-full h-[25vh] md:h-[35vh]">
-        <img src={user.cover} alt="Cover" className="w-full h-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-[#020806]"></div>
-        
-        <button onClick={() => navigate(-1)} className="absolute top-6 left-6 md:top-10 md:left-10 z-50 w-12 h-12 bg-black/40 backdrop-blur-md rounded-full flex items-center justify-center border border-white/20 hover:bg-black/70 transition-all hover:scale-105">
-          <svg fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
-        </button>
-      </div>
-
-      {/* 🌟 2. SPLIT DASHBOARD LAYOUT 🌟 */}
-      <div className="max-w-7xl mx-auto px-6 md:px-10 flex flex-col md:flex-row gap-10 md:gap-16 relative z-10">
-        
-        {/* === LEFT COLUMN: PROFILE INFO & STATS === */}
-        <div className="w-full md:w-[320px] shrink-0 -mt-16 md:-mt-24">
-          
-          {/* Avatar */}
-          <div className="w-32 h-32 md:w-40 md:h-40 rounded-full border-4 border-[#020806] overflow-hidden shadow-2xl bg-slate-800 relative z-20">
-            {user.profilePic ? (
-              <img src={user.profilePic} alt="Avatar" className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-4xl font-bold">{user.username?.[0]?.toUpperCase()}</div>
-            )}
+        {/* NAV */}
+        <div style={{padding:"15px 28px",borderBottom:"1px solid rgba(255,255,255,0.06)",backdropFilter:"blur(24px)",WebkitBackdropFilter:"blur(24px)",background:"rgba(10,15,31,0.7)",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer"}} onClick={()=>navigate("/home")}>
+            <div style={{width:34,height:34,background:"linear-gradient(135deg,#6366f1,#8b5cf6)",borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:900,fontStyle:"italic",fontSize:16,color:"#fff",boxShadow:"0 0 20px rgba(99,102,241,0.55)"}}>Z</div>
+            <span style={{fontSize:15,fontWeight:800,color:"rgba(255,255,255,0.9)",letterSpacing:"-0.03em"}}>YNK</span>
           </div>
-
-          {/* Name & Bio */}
-          <div className="mt-4 mb-8">
-            <h1 className="text-2xl md:text-3xl font-extrabold flex items-center gap-2">
-              {user.name || user.username}
-              <svg className="w-6 h-6 text-emerald-500" fill="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-            </h1>
-            <p className="text-emerald-400 font-medium tracking-wide">@{user.username}</p>
-            <p className="mt-4 text-gray-300 leading-relaxed text-[15px]">{user.bio}</p>
-          </div>
-
-          {/* Glass Stats Box */}
-          <div className="bg-[#0a1210]/60 backdrop-blur-2xl border border-white/10 rounded-3xl p-6 shadow-xl mb-6">
-            <div className="grid grid-cols-2 gap-y-6 gap-x-4">
-              <div>
-                <p className="text-2xl font-bold text-white">{user.followers}</p>
-                <p className="text-xs text-gray-400 font-medium uppercase tracking-wider">Followers</p>
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-white">{posts.length || "345"}</p>
-                <p className="text-xs text-gray-400 font-medium uppercase tracking-wider">Posts</p>
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-white">43</p>
-                <p className="text-xs text-gray-400 font-medium uppercase tracking-wider">Collections</p>
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-white">{user.likes}</p>
-                <p className="text-xs text-gray-400 font-medium uppercase tracking-wider">Likes</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Badges */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2 bg-white/5 border border-white/10 w-max px-4 py-2 rounded-full text-xs text-gray-300 font-medium">
-              <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-              Joined Dec 08
-            </div>
-            <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 w-max px-4 py-2 rounded-full text-xs text-emerald-400 font-medium">
-              <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
-              ZYNK Premium Active
-            </div>
+          <nav style={{display:"flex",gap:0}}>
+            {NAV_LINKS.map(n=>(
+              <button key={n} onClick={()=>navigate("/"+n.toLowerCase())} style={{padding:"5px 10px",border:"none",background:"transparent",color:"rgba(255,255,255,0.3)",fontSize:11,fontWeight:500,cursor:"pointer",fontFamily:"inherit",transition:"color 0.2s",whiteSpace:"nowrap"}} onMouseEnter={e=>e.currentTarget.style.color="#fff"} onMouseLeave={e=>e.currentTarget.style.color="rgba(255,255,255,0.3)"}>{n}</button>
+            ))}
+          </nav>
+          <div style={{display:"flex",alignItems:"center",gap:8}}>
+            {isOwn&&<button onClick={()=>navigate("/upload")} style={{padding:"7px 18px",borderRadius:100,background:"rgba(99,102,241,0.14)",border:"1px solid rgba(99,102,241,0.3)",color:"#a5b4fc",fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"inherit",transition:"all 0.2s"}} onMouseEnter={e=>e.currentTarget.style.background="rgba(99,102,241,0.25)"} onMouseLeave={e=>e.currentTarget.style.background="rgba(99,102,241,0.14)"}>+ Create</button>}
+            <img src={av} style={{width:30,height:30,borderRadius:"50%",objectFit:"cover",border:"2px solid rgba(99,102,241,0.5)",cursor:"pointer"}} alt="" onClick={()=>navigate("/profile")}/>
           </div>
         </div>
 
+        {/* BODY */}
+        <div style={{flex:1,display:"grid",gridTemplateColumns:"236px 1fr 216px",gap:0,padding:"22px 22px 80px 18px",alignItems:"start"}}>
 
-        {/* === RIGHT COLUMN: TABS & CONTENT === */}
-        <div className="flex-1 mt-8 md:mt-6">
-          
-          {/* Top Bar: Tabs + Actions */}
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between border-b border-white/10 pb-4 mb-8 gap-6">
-            
-            {/* Tabs */}
-            <div className="flex gap-8 overflow-x-auto w-full md:w-auto no-scrollbar">
-              {['Posts', 'Photos', 'Videos', 'Likes'].map((tab) => (
-                <button 
-                  key={tab}
-                  onClick={() => setActiveTab(tab.toLowerCase())}
-                  className={`flex items-center gap-2 pb-2 transition-all relative font-bold text-sm uppercase tracking-wider ${activeTab === tab.toLowerCase() ? 'text-emerald-400' : 'text-gray-500 hover:text-gray-300'}`}
-                >
-                  {tab}
-                  <span className="bg-white/10 px-2 py-0.5 rounded-full text-[10px] text-white">
-                    {tab === 'Posts' ? posts.length || "134" : tab === 'Photos' ? "45" : tab === 'Videos' ? "23" : "11"}
-                  </span>
-                  {/* Active Indicator Line */}
-                  {activeTab === tab.toLowerCase() && (
-                    <span className="absolute -bottom-[17px] left-0 w-full h-[2px] bg-emerald-400 rounded-t-full shadow-[0_-2px_10px_rgba(52,211,153,0.5)]"></span>
-                  )}
-                </button>
-              ))}
+          {/* LEFT */}
+          <div style={{paddingRight:16,display:"flex",flexDirection:"column",gap:10}}>
+            <div style={{marginBottom:6,paddingLeft:2}}>
+              <h1 style={{fontSize:23,fontWeight:900,color:"#fff",margin:"0 0 2px",letterSpacing:"-0.04em",lineHeight:1.15}}>{name}</h1>
+              <p style={{fontSize:11,color:"rgba(255,255,255,0.32)",margin:"0 0 6px",fontWeight:500}}>@{handle}</p>
+              <p style={{fontSize:10.5,color:"rgba(255,255,255,0.32)",lineHeight:1.65,maxWidth:210}}>{bio}</p>
             </div>
 
-            {/* Actions */}
-            <div className="flex items-center gap-3 shrink-0">
-              <button className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-gray-300 hover:bg-white/10 transition-all">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" /></svg>
-              </button>
-              {id ? (
-                <button className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-black font-extrabold rounded-full transition-all shadow-[0_5px_20px_rgba(16,185,129,0.3)] text-sm tracking-wide">
-                  Message
-                </button>
-              ) : (
-                <button className="px-6 py-2.5 bg-white/10 border border-white/20 hover:bg-white/20 text-white font-bold rounded-full transition-all text-sm tracking-wide">
-                  Edit Profile
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Tab Content Rendering */}
-          {error && <p className="text-red-400 mb-6 bg-red-400/10 p-4 rounded-xl border border-red-400/20">{error}</p>}
-          
-          {activeTab === "posts" && (
-            <div className="space-y-10">
-              {posts.length === 0 ? (
-                <div className="p-10 border border-dashed border-white/10 rounded-3xl text-center text-gray-500 bg-white/5">
-                  No text posts shared yet. Switch to Photos!
+            <GlassCard style={{padding:"14px 14px"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+                <span style={{fontSize:9,color:"rgba(255,255,255,0.45)",fontWeight:700,textTransform:"uppercase",letterSpacing:"0.09em"}}>Activity</span>
+                <span style={{fontSize:8,padding:"2px 7px",borderRadius:100,background:"rgba(16,185,129,0.12)",color:"#6ee7b7",border:"1px solid rgba(16,185,129,0.22)",fontWeight:700}}>Live</span>
+              </div>
+              <div style={{fontSize:26,fontWeight:900,color:"#fff",letterSpacing:"-0.05em",lineHeight:1}}>{fnum(totalLikes)}</div>
+              <div style={{fontSize:9,color:"rgba(255,255,255,0.35)",marginBottom:12,marginTop:2}}>Total Likes</div>
+              {[{l:"Posts",v:myPosts.length,max:Math.max(myPosts.length,myReels.length,1),c:"linear-gradient(90deg,#818cf8,#6366f1)"},{l:"Reels",v:myReels.length,max:Math.max(myPosts.length,myReels.length,1),c:"linear-gradient(90deg,#f472b6,#ec4899)"},{l:"Vlogs",v:myVlogs.length,max:Math.max(myPosts.length,myReels.length,1),c:"linear-gradient(90deg,#34d399,#10b981)"}].map(s=>(
+                <div key={s.l} style={{marginBottom:7}}>
+                  <div style={{display:"flex",justifyContent:"space-between",marginBottom:3}}><span style={{fontSize:9,color:"rgba(255,255,255,0.4)",fontWeight:600}}>{s.l}</span><span style={{fontSize:9,color:"rgba(255,255,255,0.6)",fontWeight:700}}>{s.v}</span></div>
+                  <div style={{height:3,borderRadius:2,background:"rgba(255,255,255,0.08)"}}><div style={{height:"100%",borderRadius:2,background:s.c,width:`${Math.min(100,(s.v/s.max)*100)}%`,transition:"width 0.7s cubic-bezier(0.16,1,0.3,1)"}}/></div>
                 </div>
-              ) : (
-                posts.map((post) => (
-                  <PostCard key={post._id} post={post} currentUserId={authUser.id} />
-                ))
-              )}
-            </div>
-          )}
+              ))}
+            </GlassCard>
 
-          {activeTab === "photos" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              {/* Dummy Masonry Grid to match your screenshot perfectly */}
-              {[
-                "https://images.unsplash.com/photo-1528360983277-13d401cdc186?q=80&w=800",
-                "https://images.unsplash.com/photo-1542224566-6e85f2e6772f?q=80&w=800",
-                "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=800",
-                "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?q=80&w=800"
-              ].map((imgUrl, idx) => (
-                <div key={idx} className="group relative aspect-square md:aspect-[4/3] rounded-3xl overflow-hidden border border-white/10 cursor-pointer shadow-xl">
-                  <img src={imgUrl} alt="Grid Item" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-6">
-                    <div className="flex items-center justify-between text-white">
-                      <div className="flex items-center gap-2">
-                        <img src={user.profilePic} className="w-6 h-6 rounded-full" />
-                        <span className="text-sm font-bold">{user.username}</span>
-                      </div>
-                      <div className="flex gap-4 text-sm font-bold">
-                        <span className="flex items-center gap-1">♡ 45</span>
-                        <span className="flex items-center gap-1">💬 13</span>
-                      </div>
-                    </div>
+            <GlassCard style={{padding:"14px 14px"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+                <span style={{fontSize:9,color:"rgba(255,255,255,0.45)",fontWeight:700,textTransform:"uppercase",letterSpacing:"0.09em"}}>Recent</span>
+                <span style={{fontSize:9,color:"rgba(255,255,255,0.18)"}}>···</span>
+              </div>
+              {recentPosts.length===0?<p style={{fontSize:10,color:"rgba(255,255,255,0.2)",margin:"4px 0 8px"}}>No posts yet</p>:recentPosts.map((p,i)=>{
+                const u=murl(p);
+                return(<div key={p._id||i} style={{display:"flex",alignItems:"center",gap:9,marginBottom:i<recentPosts.length-1?8:0}}>
+                  <div style={{width:30,height:30,borderRadius:8,overflow:"hidden",flexShrink:0,background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.08)"}}>
+                    {u?<img src={u} style={{width:"100%",height:"100%",objectFit:"cover"}} alt=""/>:<div style={{width:"100%",height:"100%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:12}}>📄</div>}
                   </div>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontSize:10,fontWeight:700,color:"rgba(255,255,255,0.7)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.caption||"Post"}</div>
+                    <div style={{fontSize:8,color:"rgba(255,255,255,0.28)"}}>♥ {p.likes?.length||0}</div>
+                  </div>
+                </div>);
+              })}
+              <div style={{marginTop:10,height:2,borderRadius:2,background:"rgba(255,255,255,0.06)"}}><div style={{height:"100%",width:`${Math.min(100,(recentPosts.length/3)*100)}%`,borderRadius:2,background:"linear-gradient(to right,#f59e0b,#f97316)",transition:"width 0.7s"}}/></div>
+            </GlassCard>
+
+            <GlassCard style={{padding:"14px 14px"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:11}}>
+                <span style={{fontSize:10,fontWeight:800,color:"rgba(255,255,255,0.6)"}}>Content</span>
+                <span style={{fontSize:8,padding:"2px 8px",borderRadius:100,background:"rgba(99,102,241,0.14)",color:"#a5b4fc",border:"1px solid rgba(99,102,241,0.25)",fontWeight:700}}>Creator</span>
+              </div>
+              {[{label:"Posts",val:myPosts.length,color:"#818cf8",icon:"🖼️",items:myPosts,type:"post"},{label:"Reels",val:myReels.length,color:"#f472b6",icon:"🎬",items:myReels,type:"reel"},{label:"Vlogs",val:myVlogs.length,color:"#34d399",icon:"📹",items:myVlogs,type:"vlog"}].map((s,i)=>(
+                <div key={s.label} onClick={()=>s.items.length>0&&setSlider({items:s.items,start:0,type:s.type})} style={{display:"flex",alignItems:"center",gap:9,padding:"7px 0",borderBottom:i<2?"1px solid rgba(255,255,255,0.05)":"none",cursor:s.items.length>0?"pointer":"default",transition:"all 0.18s"}} onMouseEnter={e=>{if(s.items.length>0)e.currentTarget.style.paddingLeft="4px";}} onMouseLeave={e=>{e.currentTarget.style.paddingLeft="0";}}>
+                  <span style={{fontSize:14}}>{s.icon}</span>
+                  <span style={{flex:1,fontSize:11,fontWeight:600,color:"rgba(255,255,255,0.52)"}}>{s.label}</span>
+                  <span style={{fontSize:15,fontWeight:900,color:s.color,letterSpacing:"-0.03em"}}>{s.val}</span>
+                  {s.items.length>0&&<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>}
                 </div>
               ))}
-            </div>
-          )}
+              <div style={{marginTop:11,paddingTop:10,borderTop:"1px solid rgba(255,255,255,0.06)",display:"flex",alignItems:"center",gap:9}}>
+                <img src={av} style={{width:26,height:26,borderRadius:"50%",objectFit:"cover",border:"2px solid rgba(99,102,241,0.4)",flexShrink:0}} alt=""/>
+                <div><div style={{fontSize:10,fontWeight:700,color:"rgba(255,255,255,0.65)"}}>{name}</div><div style={{fontSize:8,color:"rgba(255,255,255,0.25)"}}>ZYNK Creator · Member</div></div>
+              </div>
+            </GlassCard>
+          </div>
 
-          {(activeTab === "videos" || activeTab === "likes") && (
-            <div className="p-10 border border-dashed border-white/10 rounded-3xl text-center text-gray-500 bg-white/5">
-              Nothing to see here yet.
+          {/* CENTER */}
+          <div style={{padding:"0 14px"}}>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
+              <div style={{display:"flex",alignItems:"center",gap:6,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.09)",borderRadius:100,padding:"5px 13px"}}>
+                <span style={{width:6,height:6,borderRadius:"50%",background:"#10b981",display:"inline-block",animation:"pd 1.5s infinite"}}/>
+                <span style={{fontSize:10,color:"rgba(255,255,255,0.45)",fontWeight:600}}>@{handle}</span>
+              </div>
+              <div style={{marginLeft:"auto",display:"flex",gap:6}}>
+                {["◻","⊡"].map((ic,i)=>(
+                  <button key={i} style={{width:28,height:28,borderRadius:8,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.09)",color:"rgba(255,255,255,0.32)",fontSize:12,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.18s"}} onMouseEnter={e=>{e.currentTarget.style.background="rgba(255,255,255,0.12)";e.currentTarget.style.color="#fff";}} onMouseLeave={e=>{e.currentTarget.style.background="rgba(255,255,255,0.06)";e.currentTarget.style.color="rgba(255,255,255,0.32)";}}>
+                    {ic}
+                  </button>
+                ))}
+              </div>
             </div>
-          )}
 
+            <div style={{position:"relative",borderRadius:28,overflow:"hidden",display:"grid",gridTemplateColumns:"42% 58%",boxShadow:"0 40px 100px rgba(0,0,0,0.65),0 0 0 1px rgba(255,255,255,0.07),0 0 80px rgba(99,102,241,0.08)",minHeight:609,width:"100%",maxWidth:"900px",margin:"0 auto"}}>
+              {/* Photo */}
+              <div style={{position:"relative",overflow:"hidden",cursor:isOwn?"pointer":"default"}} onMouseEnter={()=>isOwn&&setImgHovered(true)} onMouseLeave={()=>setImgHovered(false)} onClick={()=>isOwn&&fileInputRef.current?.click()}>
+                <img src={av} alt="profile" style={{width:"100%",height:"100%",objectFit:"cover",objectPosition:"center top",display:"block",transition:"transform 0.4s ease"}} onError={e=>e.target.src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=600"}/>
+                <div style={{position:"absolute",inset:0,background:"linear-gradient(135deg,rgba(99,102,241,0.1) 0%,transparent 42%)"}}/>
+                <div style={{position:"absolute",top:0,right:0,bottom:0,width:"8%",background:"linear-gradient(to right,transparent,rgba(255,255,255,0.95))"}}/>
+                {isOwn&&(
+                  <div style={{position:"absolute",inset:0,background:"rgba(0,0,0,0.52)",backdropFilter:"blur(2px)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:8,opacity:imgHovered?1:0,transition:"opacity 0.25s ease"}}>
+                    <div style={{width:44,height:44,borderRadius:"50%",background:"rgba(255,255,255,0.15)",border:"2px solid rgba(255,255,255,0.4)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>✏️</div>
+                    <span style={{fontSize:11,fontWeight:700,color:"#fff",letterSpacing:"0.03em"}}>Change Photo</span>
+                  </div>
+                )}
+                <input ref={fileInputRef} type="file" accept="image/*" style={{display:"none"}} onChange={handleImageUpload}/>
+              </div>
+
+              {/* White panel */}
+              <div style={{background:"rgba(255,255,255,0.97)",padding:"24px 24px 24px",display:"flex",flexDirection:"column",justifyContent:"space-between"}}>
+                <div style={{display:"flex",justifyContent:"flex-end",marginBottom:5}}><div style={{width:8,height:8,borderRadius:"50%",background:"#e5e7eb"}}/></div>
+                <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:13,paddingBottom:12,borderBottom:"1px solid rgba(0,0,0,0.07)"}}>
+                  <img src={av} style={{width:30,height:30,borderRadius:"50%",objectFit:"cover",border:"2px solid rgba(99,102,241,0.3)",flexShrink:0}} alt=""/>
+                  <div><div style={{fontSize:11,fontWeight:700,color:"#1a1a2e"}}>{name}</div><div style={{fontSize:9,color:"#a5b4fc",fontWeight:600}}>@{handle}</div></div>
+                  <div style={{marginLeft:"auto",fontSize:8,padding:"2px 8px",borderRadius:100,background:"rgba(99,102,241,0.1)",color:"#6366f1",border:"1px solid rgba(99,102,241,0.2)",fontWeight:700}}>Creator ✓</div>
+                </div>
+                <h2 style={{fontSize:21,fontWeight:900,color:"#0f0f1e",margin:"0 0 4px",letterSpacing:"-0.04em",lineHeight:1.1}}>{name}</h2>
+                <p style={{fontSize:11,color:"#888",lineHeight:1.65,margin:"0 0 14px",maxWidth:240}}>{bio}</p>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:5,marginBottom:14,paddingBottom:13,borderBottom:"1px solid rgba(0,0,0,0.07)"}}>
+                  {[{icon:"👥",label:"Followers",val:fnum(fc),color:"#6366f1"},{icon:"🔁",label:"Following",val:fnum(fg),color:"#ec4899"},{icon:"📸",label:"Posts",val:fnum(posts.length),color:"#10b981"},{icon:"♥",label:"Likes",val:fnum(totalLikes),color:"#f59e0b"}].map(s=>(
+                    <div key={s.label} style={{textAlign:"center",padding:"7px 3px",borderRadius:11,background:"rgba(0,0,0,0.025)",transition:"background 0.18s"}} onMouseEnter={e=>e.currentTarget.style.background="rgba(0,0,0,0.05)"} onMouseLeave={e=>e.currentTarget.style.background="rgba(0,0,0,0.025)"}>
+                      <div style={{fontSize:14}}>{s.icon}</div>
+                      <div style={{fontSize:15,fontWeight:900,color:s.color,letterSpacing:"-0.04em"}}>{s.val}</div>
+                      <div style={{fontSize:7,color:"#bbb",textTransform:"uppercase",letterSpacing:"0.06em",fontWeight:700}}>{s.label}</div>
+                    </div>
+                  ))}
+                </div>
+                <div style={{marginBottom:16}}>
+                  <div style={{fontSize:8,fontWeight:700,color:"#bbb",textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:8}}>My Content</div>
+                  {[{label:"Posts",count:myPosts.length,color:"#6366f1",bg:"rgba(99,102,241,0.07)",border:"rgba(99,102,241,0.18)",items:myPosts,type:"post"},{label:"Reels",count:myReels.length,color:"#ec4899",bg:"rgba(236,72,153,0.07)",border:"rgba(236,72,153,0.18)",items:myReels,type:"reel"},{label:"Vlogs",count:myVlogs.length,color:"#10b981",bg:"rgba(16,185,129,0.07)",border:"rgba(16,185,129,0.18)",items:myVlogs,type:"vlog"}].map(c=>(
+                    <div key={c.label} onClick={()=>c.items.length>0&&setSlider({items:c.items,start:0,type:c.type})} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"7px 11px",borderRadius:10,background:c.bg,border:`1px solid ${c.border}`,marginBottom:5,cursor:c.items.length>0?"pointer":"default",transition:"all 0.2s"}} onMouseEnter={e=>{if(c.items.length>0){e.currentTarget.style.transform="translateX(4px)";e.currentTarget.style.boxShadow=`0 0 12px ${c.border}`;} }} onMouseLeave={e=>{e.currentTarget.style.transform="translateX(0)";e.currentTarget.style.boxShadow="none";}}>
+                      <span style={{fontSize:11,fontWeight:700,color:"#1a1a2e"}}>{c.label}</span>
+                      <span style={{fontSize:15,fontWeight:900,color:c.color,letterSpacing:"-0.03em"}}>{c.count}</span>
+                    </div>
+                  ))}
+                </div>
+                {isOwn
+                  ?<button onClick={()=>navigate("/upload")} style={{width:"100%",padding:"12px",borderRadius:13,background:"#0f0f1e",border:"none",color:"#fff",fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"inherit",marginTop:"auto",transition:"all 0.22s",letterSpacing:"-0.01em"}} onMouseEnter={e=>{e.currentTarget.style.background="#1e1b4b";e.currentTarget.style.boxShadow="0 4px 20px rgba(99,102,241,0.3)";}} onMouseLeave={e=>{e.currentTarget.style.background="#0f0f1e";e.currentTarget.style.boxShadow="none";}}>+ Create New Post</button>
+                  :<div style={{display:"flex",gap:7,marginTop:"auto"}}>
+                    <button onClick={async()=>{try{await handleFollow(uid);}catch{}}} style={{flex:1,padding:"12px",borderRadius:13,background:"#0f0f1e",border:"none",color:"#fff",fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>Follow</button>
+                    <button onClick={()=>handleMessage({_id:uid,username:handle})} style={{padding:"12px 16px",borderRadius:13,background:"#f3f4f6",border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
+                      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="#333" strokeWidth={2}><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+
+          {/* ══ RIGHT — only 3 stat cards ══ */}
+          <div ref={panelRef} style={{paddingLeft:14,borderLeft:"1px solid rgba(255,255,255,0.06)"}}>
+            <div style={{marginBottom:16}}>
+              <div style={{fontSize:11,fontWeight:800,color:"#f59e0b",letterSpacing:"-0.01em",marginBottom:2}}>Profile Overview</div>
+              <div style={{fontSize:9,color:"rgba(255,255,255,0.22)",letterSpacing:"0.05em"}}>@{handle}</div>
+            </div>
+
+            {/* Followers */}
+            <StatCard icon="👥" label="Followers" value={fnum(fc)} color="#a5b4fc" active={openPanel==="followers"} onClick={()=>togglePanel("followers")}>
+              {followerUsers.length===0
+                ?<p style={{fontSize:11,color:"rgba(255,255,255,0.3)",textAlign:"center",padding:"14px 0"}}>No followers yet</p>
+                :followerUsers.map(u=><UserRow key={u._id} u={u} navigate={navigate} onMessage={handleMessage} onUnfollow={()=>{}} showUnfollow={false}/>)
+              }
+            </StatCard>
+
+            {/* Following */}
+            <StatCard icon="🔁" label="Following" value={fnum(fg)} color="#f9a8d4" active={openPanel==="following"} onClick={()=>togglePanel("following")}>
+              {followingUsers.length===0
+                ?<p style={{fontSize:11,color:"rgba(255,255,255,0.3)",textAlign:"center",padding:"14px 0"}}>Not following anyone yet</p>
+                :followingUsers.map(u=><UserRow key={u._id} u={u} navigate={navigate} onMessage={handleMessage} onUnfollow={handleFollow} showUnfollow={isOwn}/>)
+              }
+            </StatCard>
+
+            {/* Total Likes */}
+            <StatCard icon="♥" label="Total Likes" value={fnum(totalLikes)} color="#fcd34d" active={openPanel==="likes"} onClick={()=>togglePanel("likes")}>
+              <div style={{padding:"6px 4px"}}>
+                <div style={{fontSize:30,fontWeight:900,color:"#fcd34d",textAlign:"center",letterSpacing:"-0.05em",marginBottom:3}}>{fnum(totalLikes)}</div>
+                <div style={{fontSize:10,color:"rgba(255,255,255,0.32)",textAlign:"center",marginBottom:12}}>across all your content</div>
+                {[{label:"Posts",val:myPosts.reduce((a,p)=>a+(p.likes?.length||0),0),color:"#818cf8"},{label:"Reels",val:myReels.reduce((a,p)=>a+(p.likes?.length||0),0),color:"#f472b6"},{label:"Vlogs",val:myVlogs.reduce((a,p)=>a+(p.likes?.length||0),0),color:"#34d399"}].map(s=>(
+                  <div key={s.label} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"7px 10px",borderRadius:10,background:"rgba(255,255,255,0.04)",marginBottom:5}}>
+                    <span style={{fontSize:11,color:"rgba(255,255,255,0.5)",fontWeight:600}}>{s.label}</span>
+                    <span style={{fontSize:13,fontWeight:800,color:s.color}}>{s.val}</span>
+                  </div>
+                ))}
+              </div>
+            </StatCard>
+
+            <div style={{height:1,background:"rgba(255,255,255,0.06)",margin:"12px 0 14px"}}/>
+            <button onClick={()=>navigate("/settings")} style={{width:"100%",marginBottom:8,padding:"10px",borderRadius:100,background:"linear-gradient(135deg,#f59e0b,#f97316)",border:"none",color:"#fff",fontSize:11,fontWeight:800,cursor:"pointer",fontFamily:"inherit",boxShadow:"0 4px 18px rgba(245,158,11,0.38)",transition:"all 0.22s"}} onMouseEnter={e=>{e.currentTarget.style.transform="scale(1.03)";e.currentTarget.style.boxShadow="0 6px 24px rgba(245,158,11,0.5)";}} onMouseLeave={e=>{e.currentTarget.style.transform="scale(1)";e.currentTarget.style.boxShadow="0 4px 18px rgba(245,158,11,0.38)";}}>⚙ Settings</button>
+            <div style={{textAlign:"center"}}><span style={{fontSize:10,color:"#22d3ee",cursor:"pointer",fontWeight:600}} onClick={()=>navigate("/chat")} onMouseEnter={e=>e.currentTarget.style.opacity="0.7"} onMouseLeave={e=>e.currentTarget.style.opacity="1"}>Open Messages →</span></div>
+          </div>
+        </div>
+
+        {/* FLOATING DOCK */}
+        <div style={{position:"fixed",bottom:36,left:"50%",transform:"translateX(-50%)",zIndex:200}}>
+          <div style={{display:"flex",alignItems:"center",gap:6,background:"rgba(10,15,31,0.82)",backdropFilter:"blur(32px)",WebkitBackdropFilter:"blur(32px)",border:"1px solid rgba(255,255,255,0.1)",borderTop:"1px solid rgba(255,255,255,0.16)",borderRadius:100,padding:"8px 10px",boxShadow:"0 20px 60px rgba(0,0,0,0.6),0 0 0 1px rgba(99,102,241,0.12),0 0 40px rgba(99,102,241,0.08)"}}>
+            <button onClick={()=>navigate("/upload")} style={{display:"flex",alignItems:"center",gap:7,padding:"9px 18px",borderRadius:100,background:"linear-gradient(135deg,#6366f1,#8b5cf6)",border:"none",color:"#fff",fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"inherit",boxShadow:"0 4px 14px rgba(99,102,241,0.45)",transition:"all 0.22s",whiteSpace:"nowrap"}} onMouseEnter={e=>{e.currentTarget.style.transform="scale(1.05)";e.currentTarget.style.boxShadow="0 6px 20px rgba(99,102,241,0.6)";}} onMouseLeave={e=>{e.currentTarget.style.transform="scale(1)";e.currentTarget.style.boxShadow="0 4px 14px rgba(99,102,241,0.45)";}}>
+              <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><path d="M12 4v16m8-8H4"/></svg>
+              New Post
+            </button>
+            <div style={{width:1,height:28,background:"rgba(255,255,255,0.1)",margin:"0 2px"}}/>
+            <button onClick={()=>navigate("/settings")} style={{display:"flex",alignItems:"center",gap:6,padding:"9px 16px",borderRadius:100,background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.1)",color:"rgba(255,255,255,0.7)",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",transition:"all 0.22s",whiteSpace:"nowrap"}} onMouseEnter={e=>{e.currentTarget.style.background="rgba(255,255,255,0.13)";e.currentTarget.style.color="#fff";e.currentTarget.style.transform="scale(1.04)";}} onMouseLeave={e=>{e.currentTarget.style.background="rgba(255,255,255,0.07)";e.currentTarget.style.color="rgba(255,255,255,0.7)";e.currentTarget.style.transform="scale(1)";}}>
+              <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              Edit Profile
+            </button>
+            <button onClick={()=>{navigator.clipboard?.writeText(window.location.href);}} style={{display:"flex",alignItems:"center",gap:6,padding:"9px 16px",borderRadius:100,background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.1)",color:"rgba(255,255,255,0.7)",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",transition:"all 0.22s",whiteSpace:"nowrap"}} onMouseEnter={e=>{e.currentTarget.style.background="rgba(255,255,255,0.13)";e.currentTarget.style.color="#fff";e.currentTarget.style.transform="scale(1.04)";}} onMouseLeave={e=>{e.currentTarget.style.background="rgba(255,255,255,0.07)";e.currentTarget.style.color="rgba(255,255,255,0.7)";e.currentTarget.style.transform="scale(1)";}}>
+              <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></svg>
+              Share
+            </button>
+            <div style={{width:1,height:28,background:"rgba(255,255,255,0.1)",margin:"0 2px"}}/>
+            <img src={av} style={{width:32,height:32,borderRadius:"50%",objectFit:"cover",border:"2px solid rgba(99,102,241,0.5)",cursor:"pointer",transition:"transform 0.2s",flexShrink:0}} onClick={()=>navigate("/profile")} onMouseEnter={e=>e.currentTarget.style.transform="scale(1.1)"} onMouseLeave={e=>e.currentTarget.style.transform="scale(1)"} alt=""/>
+          </div>
         </div>
       </div>
 
-      {/* 🌟 3. THE EXTENDED BOTTOM DOCK 🌟 */}
-      <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[200] pointer-events-auto w-max max-w-[90vw]">
-        <nav className="bg-[#0a1210]/60 backdrop-blur-3xl border border-white/10 shadow-[0_20px_40px_rgba(0,0,0,0.8)] rounded-full px-8 md:px-14 py-4 flex items-center justify-center gap-8 md:gap-12">
-          <svg onClick={() => navigate('/home')} title="Home" className={navIconStyles} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
-          <svg onClick={() => navigate('/reels')} title="Reels" className={navIconStyles} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /><path d="M15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z" /></svg>
-          <MusicIcon />
-          <svg onClick={() => navigate('/chat')} title="Chat" className={navIconStyles} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
-          <img src={user.profilePic || "https://i.pravatar.cc/150?u=me"} onClick={() => navigate('/profile')} title="Profile" className="w-8 h-8 md:w-10 md:h-10 rounded-full border-[1.5px] border-emerald-500 cursor-pointer hover:scale-110 transition-all shadow-[0_0_15px_rgba(16,185,129,0.4)]" />
-        </nav>
-      </div>
+      {slider&&<Slider items={slider.items} start={slider.start} type={slider.type} onClose={()=>setSlider(null)}/>}
 
+      <style>{`
+        @keyframes fadeUp  {from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes popDown {from{opacity:0;transform:translateY(-8px) scaleY(0.95)}to{opacity:1;transform:translateY(0) scaleY(1)}}
+        @keyframes pd      {0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.8)}}
+        @keyframes sp      {to{transform:rotate(360deg)}}
+        *{box-sizing:border-box}
+        ::-webkit-scrollbar{display:none}
+      `}</style>
     </div>
   );
 }

@@ -1,20 +1,18 @@
 import api from "./api.js";
 
-export const getMessages = async (userId) => {
+export async function getMessages(userId) {
   try {
-    const response = await api.get(`/messages/${userId}`);
-    return response.data.data || response.data;
-  } catch (error) {
-    throw error.response?.data || error.message;
+    const res = await api.get(`/messages/${userId}`);
+    return res.data?.data || res.data || [];
+  } catch {
+    return [];
   }
-};
+}
 
-export const sendMessage = async (receiverId, text) => {
-  try {
-    const response = await api.post("/messages", { receiverId, text });
-    return response.data.data || response.data;
-  } catch (error) {
-    throw error.response?.data || error.message;
-  }
-};
-
+// text and/or postShare — either can be present
+export async function sendMessage(receiverId, text = "", postShare = null) {
+  const payload = { receiverId, text };
+  if (postShare) payload.postShare = postShare;
+  const res = await api.post("/messages", payload);
+  return res.data?.data || res.data;
+}

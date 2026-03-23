@@ -30,6 +30,72 @@ const CHANGELOG = [
   { version: "v0.1", date: "Jan 2026", note: "Beta launched — auth, profiles, and home feed live." },
 ];
 
+// Platform icons as inline SVGs — clean, recognizable
+const PLATFORMS = [
+  {
+    name: "Instagram",
+    color: "#E1306C",
+    bg: "rgba(225,48,108,0.12)",
+    border: "rgba(225,48,108,0.25)",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <rect x="2" y="2" width="20" height="20" rx="5" stroke="#E1306C" strokeWidth="2"/>
+        <circle cx="12" cy="12" r="4" stroke="#E1306C" strokeWidth="2"/>
+        <circle cx="17.5" cy="6.5" r="1.5" fill="#E1306C"/>
+      </svg>
+    ),
+  },
+  {
+    name: "YouTube",
+    color: "#FF0000",
+    bg: "rgba(255,0,0,0.10)",
+    border: "rgba(255,0,0,0.22)",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <rect x="2" y="5" width="20" height="14" rx="4" stroke="#FF0000" strokeWidth="2"/>
+        <polygon points="10,9 16,12 10,15" fill="#FF0000"/>
+      </svg>
+    ),
+  },
+  {
+    name: "Spotify",
+    color: "#1DB954",
+    bg: "rgba(29,185,84,0.10)",
+    border: "rgba(29,185,84,0.22)",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9" stroke="#1DB954" strokeWidth="2"/>
+        <path d="M8 10.5c2.5-1 5.5-1 8 0" stroke="#1DB954" strokeWidth="1.5" strokeLinecap="round"/>
+        <path d="M8.5 13c2-0.8 4.5-0.8 7 0" stroke="#1DB954" strokeWidth="1.5" strokeLinecap="round"/>
+        <path d="M9 15.5c1.5-0.6 3.5-0.6 6 0" stroke="#1DB954" strokeWidth="1.5" strokeLinecap="round"/>
+      </svg>
+    ),
+  },
+  {
+    name: "Twitter / X",
+    color: "#fff",
+    bg: "rgba(255,255,255,0.07)",
+    border: "rgba(255,255,255,0.15)",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <path d="M4 4l16 16M4 20L20 4" stroke="white" strokeWidth="2" strokeLinecap="round"/>
+      </svg>
+    ),
+  },
+  {
+    name: "WhatsApp",
+    color: "#25D366",
+    bg: "rgba(37,211,102,0.10)",
+    border: "rgba(37,211,102,0.22)",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9" stroke="#25D366" strokeWidth="2"/>
+        <path d="M8 13c.5 1.5 2 3 4 3 .8 0 1.5-.2 2.1-.5l2.4.6-.6-2.3c.3-.6.5-1.3.5-2C16.4 9.5 14.4 8 12 8c-2.2 0-4 1.5-4 4 0 .4.05.8.15 1.2L8 13z" stroke="#25D366" strokeWidth="1.5" strokeLinejoin="round"/>
+      </svg>
+    ),
+  },
+];
+
 function useInView(threshold = 0.1) {
   const ref = useRef(null);
   const [visible, setVisible] = useState(false);
@@ -77,6 +143,9 @@ function FAQItem({ q, a }) {
   );
 }
 
+// ─────────────────────────────────────────────
+// LIVING AURORA — now truly breathes and flows
+// ─────────────────────────────────────────────
 function AuroraBg() {
   const canvasRef = useRef(null);
   const animRef = useRef(null);
@@ -93,17 +162,15 @@ function AuroraBg() {
     resize();
     window.addEventListener("resize", resize);
 
-    // Aurora curtain layers — each is a sine wave ribbon
     const layers = [
-      { baseY: 0.38, amp: 0.14, freq: 0.0018, speed: 0.00035, thickness: 0.55, r: 0,   g: 200, b: 160, alpha: 0.55, phase: 0 },
-      { baseY: 0.28, amp: 0.11, freq: 0.0022, speed: 0.00028, thickness: 0.4,  r: 0,   g: 230, b: 120, alpha: 0.45, phase: 1.2 },
-      { baseY: 0.48, amp: 0.16, freq: 0.0015, speed: 0.00042, thickness: 0.5,  r: 20,  g: 180, b: 200, alpha: 0.4,  phase: 2.4 },
-      { baseY: 0.22, amp: 0.09, freq: 0.0025, speed: 0.00022, thickness: 0.3,  r: 60,  g: 220, b: 80,  alpha: 0.35, phase: 0.6 },
-      { baseY: 0.55, amp: 0.13, freq: 0.0019, speed: 0.00038, thickness: 0.45, r: 0,   g: 160, b: 220, alpha: 0.3,  phase: 3.0 },
-      { baseY: 0.18, amp: 0.08, freq: 0.0028, speed: 0.00018, thickness: 0.25, r: 100, g: 255, b: 100, alpha: 0.25, phase: 1.8 },
+      { baseY: 0.38, amp: 0.14, freq: 0.0018, speed: 0.00035, breatheSpeed: 0.0008, thickness: 0.55, r: 0,   g: 200, b: 160, alpha: 0.55, phase: 0,   driftSpeed: 0.00012 },
+      { baseY: 0.28, amp: 0.11, freq: 0.0022, speed: 0.00028, breatheSpeed: 0.0011, thickness: 0.4,  r: 0,   g: 230, b: 120, alpha: 0.45, phase: 1.2, driftSpeed: 0.00009 },
+      { baseY: 0.48, amp: 0.16, freq: 0.0015, speed: 0.00042, breatheSpeed: 0.0007, thickness: 0.5,  r: 20,  g: 180, b: 200, alpha: 0.4,  phase: 2.4, driftSpeed: 0.00015 },
+      { baseY: 0.22, amp: 0.09, freq: 0.0025, speed: 0.00022, breatheSpeed: 0.0013, thickness: 0.3,  r: 60,  g: 220, b: 80,  alpha: 0.35, phase: 0.6, driftSpeed: 0.00007 },
+      { baseY: 0.55, amp: 0.13, freq: 0.0019, speed: 0.00038, breatheSpeed: 0.0009, thickness: 0.45, r: 0,   g: 160, b: 220, alpha: 0.3,  phase: 3.0, driftSpeed: 0.00018 },
+      { baseY: 0.18, amp: 0.08, freq: 0.0028, speed: 0.00018, breatheSpeed: 0.0015, thickness: 0.25, r: 100, g: 255, b: 100, alpha: 0.25, phase: 1.8, driftSpeed: 0.00006 },
     ];
 
-    // Stars
     const stars = Array.from({ length: 180 }, () => ({
       x: Math.random(),
       y: Math.random() * 0.5,
@@ -116,23 +183,35 @@ function AuroraBg() {
     let t = 0;
 
     const drawAuroraLayer = (layer, W, H) => {
-      const { baseY, amp, freq, speed, thickness, r, g, b, alpha, phase } = layer;
+      const { baseY, amp, freq, speed, breatheSpeed, thickness, r, g, b, alpha, phase, driftSpeed } = layer;
+
+      // Breathing: amplitude and alpha pulse slowly over time
+      const breathe = 0.75 + 0.25 * Math.sin(t * breatheSpeed + phase * 0.5);
+      const liveAmp = amp * breathe;
+      const liveAlpha = alpha * (0.7 + 0.3 * Math.sin(t * breatheSpeed * 1.3 + phase));
+
+      // Slow horizontal drift shifts the whole wave left/right
+      const drift = Math.sin(t * driftSpeed + phase) * 0.04 * W;
+
       const points = [];
       const steps = Math.ceil(W / 3);
 
       for (let i = 0; i <= steps; i++) {
         const x = (i / steps) * W;
-        // Multiple sine waves combined for organic shape
-        const y = (baseY + amp * Math.sin(x * freq + t * speed + phase)
-          + amp * 0.4 * Math.sin(x * freq * 1.7 + t * speed * 1.3 + phase * 0.7)
-          + amp * 0.2 * Math.sin(x * freq * 2.9 + t * speed * 0.8 + phase * 1.4)
+        const xd = x + drift;
+        const y = (
+          baseY
+          + liveAmp * Math.sin(xd * freq + t * speed + phase)
+          + liveAmp * 0.4 * Math.sin(xd * freq * 1.7 + t * speed * 1.3 + phase * 0.7)
+          + liveAmp * 0.2 * Math.sin(xd * freq * 2.9 + t * speed * 0.8 + phase * 1.4)
+          // extra low-freq roll for big sweeping motion
+          + liveAmp * 0.15 * Math.sin(xd * freq * 0.4 + t * speed * 0.5 + phase * 1.1)
         ) * H;
         points.push({ x, y });
       }
 
       const ribbonH = thickness * H * 0.3;
 
-      // Draw ribbon from top edge down with gradient
       ctx.beginPath();
       points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y - ribbonH) : ctx.lineTo(p.x, p.y - ribbonH));
       for (let i = points.length - 1; i >= 0; i--) {
@@ -142,22 +221,22 @@ function AuroraBg() {
 
       const midY = points.reduce((sum, p) => sum + p.y, 0) / points.length;
       const grd = ctx.createLinearGradient(0, midY - ribbonH, 0, midY + ribbonH * 0.6);
-      grd.addColorStop(0,   `rgba(${r},${g},${b},0)`);
-      grd.addColorStop(0.25, `rgba(${r},${g},${b},${alpha * 0.6})`);
-      grd.addColorStop(0.5,  `rgba(${r},${g},${b},${alpha})`);
-      grd.addColorStop(0.75, `rgba(${r},${g},${b},${alpha * 0.4})`);
-      grd.addColorStop(1,   `rgba(${r},${g},${b},0)`);
+      grd.addColorStop(0,    `rgba(${r},${g},${b},0)`);
+      grd.addColorStop(0.25, `rgba(${r},${g},${b},${liveAlpha * 0.6})`);
+      grd.addColorStop(0.5,  `rgba(${r},${g},${b},${liveAlpha})`);
+      grd.addColorStop(0.75, `rgba(${r},${g},${b},${liveAlpha * 0.4})`);
+      grd.addColorStop(1,    `rgba(${r},${g},${b},0)`);
       ctx.fillStyle = grd;
       ctx.fill();
 
-      // Bright core line along the peak
+      // Bright core line — brightness also pulses
       ctx.beginPath();
       points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
       const lineGrd = ctx.createLinearGradient(0, 0, W, 0);
       for (let i = 0; i <= 10; i++) {
         const pct = i / 10;
-        const intensity = 0.3 + 0.7 * Math.sin(pct * Math.PI + t * speed * 50 + phase);
-        lineGrd.addColorStop(pct, `rgba(${r},${g},${b},${alpha * intensity * 0.8})`);
+        const intensity = breathe * (0.3 + 0.7 * Math.sin(pct * Math.PI + t * speed * 50 + phase));
+        lineGrd.addColorStop(pct, `rgba(${r},${g},${b},${liveAlpha * intensity * 0.8})`);
       }
       ctx.strokeStyle = lineGrd;
       ctx.lineWidth = 1.5;
@@ -169,7 +248,6 @@ function AuroraBg() {
       const H = canvas.height;
       ctx.clearRect(0, 0, W, H);
 
-      // Deep space base
       const bg = ctx.createLinearGradient(0, 0, 0, H);
       bg.addColorStop(0, "#010508");
       bg.addColorStop(0.4, "#020a0e");
@@ -177,7 +255,6 @@ function AuroraBg() {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      // Stars (only upper half)
       stars.forEach(s => {
         s.twinkle += s.speed;
         const alpha = s.opacity * (0.5 + 0.5 * Math.sin(s.twinkle));
@@ -187,7 +264,6 @@ function AuroraBg() {
         ctx.fill();
       });
 
-      // Horizon glow — deep teal
       const hgrd = ctx.createRadialGradient(W * 0.5, H * 0.42, 0, W * 0.5, H * 0.42, W * 0.7);
       hgrd.addColorStop(0, "rgba(0,60,50,0.18)");
       hgrd.addColorStop(0.5, "rgba(0,40,35,0.08)");
@@ -195,24 +271,22 @@ function AuroraBg() {
       ctx.fillStyle = hgrd;
       ctx.fillRect(0, 0, W, H);
 
-      // Aurora layers — back to front
       layers.forEach(layer => drawAuroraLayer(layer, W, H));
 
-      // Soft vignette
       const vgrd = ctx.createRadialGradient(W * 0.5, H * 0.4, W * 0.1, W * 0.5, H * 0.4, W * 0.9);
       vgrd.addColorStop(0, "rgba(0,0,0,0)");
       vgrd.addColorStop(1, "rgba(0,0,0,0.55)");
       ctx.fillStyle = vgrd;
       ctx.fillRect(0, 0, W, H);
 
-      // Bottom dark fade so content sections read cleanly
       const bfade = ctx.createLinearGradient(0, H * 0.55, 0, H);
       bfade.addColorStop(0, "rgba(1,4,6,0)");
       bfade.addColorStop(1, "rgba(1,4,6,0.92)");
       ctx.fillStyle = bfade;
       ctx.fillRect(0, H * 0.55, W, H * 0.45);
 
-      t++;
+      // Increment t faster for more visible motion
+      t += 1.8;
       animRef.current = requestAnimationFrame(draw);
     };
 
@@ -312,6 +386,165 @@ function ZynkHero() {
         marginTop: 8,
         animation: "shimmerLine 3.5s ease-in-out infinite",
       }} />
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────
+// PLATFORM CONSOLIDATION WIDGET
+// Replaces the notification mock — shows what ZYNK replaces
+// ─────────────────────────────────────────────
+function PlatformConsolidation() {
+  const [activePlatform, setActivePlatform] = useState(null);
+  const [pulse, setPulse] = useState(0);
+
+  // Cycle through platforms automatically to show they "flow into" ZYNK
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setPulse(p => (p + 1) % PLATFORMS.length);
+    }, 1400);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div style={{
+      position: "relative",
+      width: "100%",
+      maxWidth: 680,
+      marginTop: 72,
+      animation: "fadeUp 1s ease 0.6s both",
+    }}>
+      {/* Ambient glow behind widget */}
+      <div style={{
+        position: "absolute", inset: 0,
+        borderRadius: 28,
+        background: "radial-gradient(ellipse at center, rgba(0,200,150,0.07) 0%, transparent 65%)",
+        filter: "blur(40px)",
+        transform: "scale(1.1)",
+        pointerEvents: "none",
+      }} />
+
+      <div style={{
+        position: "relative",
+        borderRadius: 24,
+        border: "1px solid rgba(0,200,150,0.13)",
+        background: "rgba(0,0,0,0.45)",
+        backdropFilter: "blur(24px)",
+        padding: "36px 32px 32px",
+        transition: "border-color 0.3s",
+      }}>
+
+        {/* Header label */}
+        <div style={{
+          fontSize: 11, fontWeight: 600, letterSpacing: "0.14em",
+          color: "rgba(0,220,160,0.6)", textTransform: "uppercase",
+          marginBottom: 28, textAlign: "center",
+        }}>
+          Stop juggling. Start creating.
+        </div>
+
+        {/* Platform pills row */}
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 10,
+          flexWrap: "wrap",
+          marginBottom: 28,
+        }}>
+          {PLATFORMS.map((p, i) => {
+            const isActive = pulse === i || activePlatform === p.name;
+            return (
+              <div
+                key={p.name}
+                onMouseEnter={() => setActivePlatform(p.name)}
+                onMouseLeave={() => setActivePlatform(null)}
+                style={{
+                  display: "flex", alignItems: "center", gap: 8,
+                  padding: "9px 16px",
+                  borderRadius: 100,
+                  border: `1px solid ${isActive ? p.border : "rgba(255,255,255,0.07)"}`,
+                  background: isActive ? p.bg : "rgba(255,255,255,0.03)",
+                  cursor: "default",
+                  transition: "all 0.35s cubic-bezier(0.16,1,0.3,1)",
+                  transform: isActive ? "translateY(-3px) scale(1.04)" : "translateY(0) scale(1)",
+                  boxShadow: isActive ? `0 8px 28px ${p.bg}, 0 0 0 1px ${p.border}` : "none",
+                }}
+              >
+                {p.icon}
+                <span style={{
+                  fontSize: 12, fontWeight: 500,
+                  color: isActive ? p.color : "rgba(255,255,255,0.35)",
+                  letterSpacing: "-0.01em",
+                  transition: "color 0.3s",
+                }}>
+                  {p.name}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Arrow / flow indicator */}
+        <div style={{
+          display: "flex", alignItems: "center", justifyContent: "center",
+          gap: 0, marginBottom: 24,
+        }}>
+          <div style={{ flex: 1, height: 1, background: "linear-gradient(to right, transparent, rgba(0,200,150,0.2))" }} />
+          <div style={{
+            display: "flex", alignItems: "center", gap: 6,
+            padding: "6px 18px",
+            background: "rgba(0,200,150,0.06)",
+            border: "1px solid rgba(0,200,150,0.18)",
+            borderRadius: 100,
+            margin: "0 12px",
+          }}>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M2 6h8M7 3l3 3-3 3" stroke="rgba(0,220,160,0.8)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+            <span style={{ fontSize: 11, color: "rgba(0,220,160,0.7)", fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase" }}>All in one</span>
+          </div>
+          <div style={{ flex: 1, height: 1, background: "linear-gradient(to left, transparent, rgba(0,200,150,0.2))" }} />
+        </div>
+
+        {/* ZYNK destination pill */}
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <div style={{
+            display: "flex", alignItems: "center", gap: 10,
+            padding: "12px 28px",
+            borderRadius: 100,
+            background: "linear-gradient(135deg, rgba(0,200,150,0.18), rgba(0,180,220,0.14))",
+            border: "1px solid rgba(0,220,160,0.3)",
+            boxShadow: "0 0 40px rgba(0,200,150,0.12), inset 0 1px 0 rgba(0,220,160,0.12)",
+            animation: "breatheGlow 3s ease-in-out infinite",
+          }}>
+            <div style={{
+              width: 26, height: 26,
+              background: "linear-gradient(135deg, rgba(0,200,150,0.9), rgba(0,180,220,0.9))",
+              borderRadius: 8,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontWeight: 900, fontStyle: "italic", fontSize: 13, color: "#fff",
+              boxShadow: "0 0 14px rgba(0,200,150,0.5)",
+            }}>Z</div>
+            <span style={{
+              fontSize: 15, fontWeight: 700,
+              letterSpacing: "-0.03em",
+              color: "#fff",
+            }}>
+              ZYNK
+            </span>
+            <span style={{
+              fontSize: 11,
+              color: "rgba(0,220,160,0.6)",
+              fontWeight: 500,
+              letterSpacing: "-0.01em",
+            }}>
+              — your only app
+            </span>
+          </div>
+        </div>
+
+      </div>
     </div>
   );
 }
@@ -509,46 +742,9 @@ export default function LandingPage() {
             </Link>
           </div>
 
-          {/* Mock UI */}
-          <div style={{ position: "relative", width: "100%", maxWidth: 780, marginTop: 72, animation: "fadeUp 1s ease 0.6s both" }}>
-            <div style={{ position: "absolute", inset: 0, borderRadius: 24, background: "radial-gradient(ellipse at center, rgba(0,200,150,0.08) 0%, transparent 65%)", filter: "blur(40px)", transform: "scale(1.06)" }} />
-            <div
-              style={{ position: "relative", borderRadius: 20, border: "1px solid rgba(0,200,150,0.15)", background: "rgba(0,0,0,0.5)", backdropFilter: "blur(20px)", padding: 24, transition: "all 0.35s ease" }}
-              onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(0,220,160,0.3)"; e.currentTarget.style.transform = "translateY(-4px)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.borderColor = "rgba(0,200,150,0.15)"; e.currentTarget.style.transform = "translateY(0)"; }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 18 }}>
-                {["rgba(239,68,68,0.5)", "rgba(234,179,8,0.5)", "rgba(34,197,94,0.5)"].map((c, i) => (
-                  <div key={i} style={{ width: 11, height: 11, borderRadius: "50%", background: c }} />
-                ))}
-                <span style={{ marginLeft: "auto", fontSize: 11, fontFamily: "monospace", color: "rgba(0,220,160,0.4)" }}>zynk.app/home</span>
-              </div>
-              {[
-                { msg: "faraz posted a new reel", time: "just now" },
-                { msg: "3 new messages from your network", time: "2m ago" },
-                { msg: "Your post got 24 reactions", time: "5m ago" },
-                { msg: "alex started following you", time: "12m ago" },
-              ].map((item, i) => (
-                <div
-                  key={i}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 12,
-                    borderRadius: 12, padding: "12px 16px", marginBottom: 8,
-                    background: "rgba(0,200,150,0.04)",
-                    border: "1px solid rgba(0,200,150,0.08)",
-                    animation: `fadeUp 0.5s ease ${0.65 + i * 0.07}s both`,
-                    transition: "background 0.2s, border-color 0.2s", cursor: "default",
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(0,200,150,0.1)"; e.currentTarget.style.borderColor = "rgba(0,200,150,0.2)"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(0,200,150,0.04)"; e.currentTarget.style.borderColor = "rgba(0,200,150,0.08)"; }}
-                >
-                  <div style={{ width: 28, height: 28, borderRadius: "50%", background: "rgba(0,200,150,0.15)", border: "1px solid rgba(0,200,150,0.25)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, color: "rgba(0,220,160,0.9)", flexShrink: 0 }}>Z</div>
-                  <span style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", letterSpacing: "-0.01em" }}>{item.msg}</span>
-                  <span style={{ marginLeft: "auto", fontSize: 11, color: "rgba(0,200,150,0.4)", flexShrink: 0 }}>{item.time}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+          {/* ── PLATFORM CONSOLIDATION replaces old notification widget ── */}
+          <PlatformConsolidation />
+
         </section>
 
         {/* ── Discover / Stats ── */}
