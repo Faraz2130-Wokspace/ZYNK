@@ -16,66 +16,78 @@ function base64UrlEncode(input) {
 function signJwtHS256(payload, secret, options = {}) {
   const header = { alg: "HS256", typ: "JWT" };
   const now = Math.floor(Date.now() / 1000);
-
   const body = {
     ...payload,
     ...(options.expiresIn ? { exp: now + options.expiresIn } : {}),
     iat: now,
   };
-
-  const encodedHeader = base64UrlEncode(JSON.stringify(header));
+  const encodedHeader  = base64UrlEncode(JSON.stringify(header));
   const encodedPayload = base64UrlEncode(JSON.stringify(body));
-  const signingInput = `${encodedHeader}.${encodedPayload}`;
-
+  const signingInput   = `${encodedHeader}.${encodedPayload}`;
   const signature = crypto
     .createHmac("sha256", secret)
     .update(signingInput)
     .digest();
-
   return `${signingInput}.${base64UrlEncode(signature)}`;
 }
 
-// REGISTER ROUTE
+// ── Helper: build the full user object we send back to frontend ──
+// This is used by BOTH register and login so they always return identical shape
+function buildUserResponse(user, token) {
+  return {
+    _id:            user._id,
+    id:             user._id,          // some frontend checks use .id
+    username:       user.username,
+    email:          user.email,
+    bio:            user.bio || "",
+    profilePic:     user.profilePic || "",
+    profilePicture: user.profilePic || "",
+    followers:      user.followers || [],
+    following:      user.following || [],
+    createdAt:      user.createdAt,
+    token,
+  };
+}
+
+// REGISTER
 async function register(req, res) {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return res.status(400).json({
-        message: "Validation failed",
-        errors: errors.array(),
-      });
+      return res.status(400).json({ message: "Validation failed", errors: errors.array() });
     }
 
-    // 1. Scramble the password
-    const salt = await bcrypt.genSalt(10);
+    const salt           = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(req.body.password, salt);
 
-    // 2. Create the new user
     const newUser = new User({
       username: req.body.username,
-      email: req.body.email,
+      email:    req.body.email,
       password: hashedPassword,
     });
 
-    // 3. Save to MongoDB
     const user = await newUser.save();
-    return successResponse(res, user);
-    console.log("New user joined ZYNK! 🚀");
+
+    // ── FIX: Register now returns a token + full user so frontend can
+    //         auto-login after registration if needed ──
+    const token = signJwtHS256(
+      { id: user._id },
+      process.env.JWT_SECRET,
+      { expiresIn: 60 * 60 * 24 * 7 }
+    );
+
+    return successResponse(res, buildUserResponse(user, token));
   } catch (err) {
     return errorResponse(res, err?.message || "Server Error", 500);
-    console.log("Registration error:", err);
   }
 }
 
-// LOGIN ROUTE
+// LOGIN
 async function login(req, res) {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return res.status(400).json({
-        message: "Validation failed",
-        errors: errors.array(),
-      });
+      return res.status(400).json({ message: "Validation failed", errors: errors.array() });
     }
 
     const user = await User.findOne({ email: req.body.email });
@@ -91,16 +103,13 @@ async function login(req, res) {
     const token = signJwtHS256(
       { id: user._id },
       process.env.JWT_SECRET,
-      { expiresIn: 60 * 60 * 24 * 7 } // 7d
+      { expiresIn: 60 * 60 * 24 * 7 }
     );
 
-    return successResponse(res, {
-      _id: user._id,
-      username: user.username,
-      email: user.email,
-      token: token,
-      profilePicture: user.profilePic,
-    });
+    // ── FIX: Return COMPLETE user object including followers/following/bio/profilePic ──
+    // Previously only returned _id, username, email, token, profilePicture
+    // Missing fields caused Profile to show "Unknown" and 0 followers on own account
+    return successResponse(res, buildUserResponse(user, token));
   } catch (error) {
     return errorResponse(res, error?.message || "Server Error", 500);
   }
@@ -108,7 +117,6 @@ async function login(req, res) {
 
 async function logout(req, res) {
   try {
-    // If you move to httpOnly cookies in future, clear them here
     return successResponse(res, { message: "Logged out successfully" });
   } catch (error) {
     return errorResponse(res, error?.message || "Server Error", 500);
@@ -116,4 +124,3 @@ async function logout(req, res) {
 }
 
 module.exports = { register, login, logout };
-

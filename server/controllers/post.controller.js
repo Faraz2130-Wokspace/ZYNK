@@ -1,58 +1,77 @@
 const Post = require("../models/post");
-const fs = require("fs");
-const path = require("path");
+const User = require("../models/user");
 const { successResponse, errorResponse } = require("../utils/apiResponse");
 
-// 2. CREATE A POST
+// ── Helper: attach user info to an array of posts ──
+// This is what makes posts show the real poster's name/avatar
+async function populateUsers(posts) {
+  if (!posts.length) return posts;
+
+  // Collect all unique userIds from posts
+  const userIds = [...new Set(posts.map(p => String(p.userId)).filter(Boolean))];
+
+  // Fetch all those users in ONE query — no N+1
+  const users = await User.find({ _id: { $in: userIds } }).select("_id username email profilePic bio");
+
+  // Build a fast lookup map
+  const userMap = {};
+  users.forEach(u => { userMap[String(u._id)] = u; });
+
+  // Attach user object to each post
+  return posts.map(p => {
+    const postObj = p.toObject ? p.toObject() : { ...p };
+    const user = userMap[String(postObj.userId)];
+    postObj.user = user
+      ? {
+          _id:        user._id,
+          username:   user.username,
+          email:      user.email,
+          profilePic: user.profilePic || "",
+          bio:        user.bio || "",
+        }
+      : null;
+    return postObj;
+  });
+}
+
 async function createPost(req, res) {
   try {
-    if (!req.user?.id) {
-      return errorResponse(res, "Unauthorized", 401);
-    }
+    const { type, caption } = req.body;
+    const media = req.file ? req.file.filename : null;
 
-    const newPost = new Post({
-      userId: req.user.id,
-      type: req.body.type || "post",
-      caption: req.body.caption || "",
-      media: req.file ? req.file.filename : "",
+    const post = new Post({
+      userId:  req.user.id,
+      type:    type || "post",
+      caption: caption || "",
+      media,
+      likes:    [],
+      comments: [],
     });
 
-    const savedPost = await newPost.save();
-    console.log("📸 Post saved to MongoDB:", savedPost._id);
-    return successResponse(res, savedPost);
-  } catch (err) {
-    console.error("❌ createPost error:", err?.message);
-    return errorResponse(res, err?.message || "Server Error", 500);
+    const saved = await post.save();
+
+    // Return the post with user data attached
+    const [populated] = await populateUsers([saved]);
+    return successResponse(res, populated);
+  } catch (error) {
+    return errorResponse(res, error?.message || "Server Error", 500);
   }
 }
 
-// 3. GET ALL POSTS (This is the new route for your Home Feed!)
 async function getPosts(req, res) {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
-    const userId = req.query.userId;
+    const { userId, page = 1, limit = 20 } = req.query;
+    const query = userId ? { userId } : {};
 
-    const filter = userId ? { userId } : {};
+    const posts = await Post.find(query)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(Number(limit));
 
-    const [posts, total] = await Promise.all([
-      Post.find(filter)
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit),
-      Post.countDocuments(filter),
-    ]);
+    // ── KEY FIX: attach real user data to every post ──
+    const populated = await populateUsers(posts);
 
-    return successResponse(res, {
-      posts,
-      pagination: {
-        currentPage: page,
-        totalPages: Math.ceil(total / limit),
-        totalPosts: total,
-        hasMore: page < Math.ceil(total / limit),
-      },
-    });
+    return successResponse(res, { posts: populated, page: Number(page), limit: Number(limit) });
   } catch (error) {
     return errorResponse(res, error?.message || "Server Error", 500);
   }
@@ -63,18 +82,18 @@ async function likePost(req, res) {
     const post = await Post.findById(req.params.id);
     if (!post) return res.status(404).json({ message: "Post not found" });
 
-    const userId = req.user?.id;
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    const userId = String(req.user.id);
+    const likes  = post.likes.map(String);
+    const idx    = likes.indexOf(userId);
 
-    if (post.likes?.includes(userId)) {
-      post.likes = post.likes.filter((id) => String(id) !== String(userId));
-      await post.save();
-      return successResponse(res, { message: "Post unliked" });
+    if (idx > -1) {
+      post.likes.splice(idx, 1);
+    } else {
+      post.likes.push(userId);
     }
 
-    post.likes = [...(post.likes || []), userId];
     await post.save();
-    return successResponse(res, { message: "Post liked" });
+    return successResponse(res, { likes: post.likes, likesCount: post.likes.length });
   } catch (error) {
     return errorResponse(res, error?.message || "Server Error", 500);
   }
@@ -85,17 +104,23 @@ async function commentPost(req, res) {
     const post = await Post.findById(req.params.id);
     if (!post) return res.status(404).json({ message: "Post not found" });
 
-    const userId = req.user?.id;
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    // Fetch commenter's info to embed in comment
+    const commenter = await User.findById(req.user.id).select("username profilePic");
 
-    const text = req.body?.text;
-    post.comments = [
-      ...(post.comments || []),
-      { userId: String(userId), text: text, createdAt: new Date() },
-    ];
+    post.comments.push({
+      userId:    req.user.id,
+      text:      req.body.text,
+      createdAt: new Date(),
+      user: commenter
+        ? { username: commenter.username, profilePic: commenter.profilePic || "" }
+        : null,
+    });
 
     await post.save();
-    return successResponse(res, post);
+
+    // Return the full updated post with user populated
+    const [populated] = await populateUsers([post]);
+    return successResponse(res, populated);
   } catch (error) {
     return errorResponse(res, error?.message || "Server Error", 500);
   }
@@ -104,29 +129,14 @@ async function commentPost(req, res) {
 async function deletePost(req, res) {
   try {
     const post = await Post.findById(req.params.id);
+    if (!post) return res.status(404).json({ message: "Post not found" });
 
-    if (!post) {
-      return res.status(404).json({ message: "Post not found" });
-    }
-
-    // Only the post owner can delete it
-    if (post.userId !== req.user.id) {
-      return res.status(403).json({
-        message: "You can only delete your own posts",
-      });
-    }
-
-    // Delete the associated media file from disk if it exists
-    const mediaRelativePath = post.mediaUrl || (post.media ? path.join("images", post.media) : "");
-    if (mediaRelativePath) {
-      const filePath = path.join(__dirname, "..", "public", mediaRelativePath);
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-      }
+    if (String(post.userId) !== String(req.user.id)) {
+      return res.status(403).json({ message: "You can only delete your own posts" });
     }
 
     await Post.findByIdAndDelete(req.params.id);
-    return successResponse(res, { message: "Post deleted successfully" });
+    return successResponse(res, { message: "Post deleted" });
   } catch (error) {
     return errorResponse(res, error?.message || "Server Error", 500);
   }
@@ -135,26 +145,22 @@ async function deletePost(req, res) {
 async function searchPosts(req, res) {
   try {
     const { q } = req.query;
-    if (!q) {
-      return res.status(400).json({
-        message: "Search query is required",
-      });
-    }
+    if (!q) return res.status(400).json({ message: "Search query required" });
 
     const posts = await Post.find({
       $or: [
         { caption: { $regex: q, $options: "i" } },
-        { type: { $regex: q, $options: "i" } },
+        { type:    { $regex: q, $options: "i" } },
       ],
     })
       .sort({ createdAt: -1 })
       .limit(20);
 
-    return res.status(200).json({ success: true, data: posts });
+    const populated = await populateUsers(posts);
+    return successResponse(res, populated);
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return errorResponse(res, error?.message || "Server Error", 500);
   }
 }
 
 module.exports = { createPost, getPosts, likePost, commentPost, deletePost, searchPosts };
-

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 
 const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY;
 
@@ -29,9 +30,12 @@ const TOP_ARTISTS = [
 
 export default function Music() {
   const navigate = useNavigate();
-  const iframeRef = useRef(null);
+  const { user: authUser } = useAuth() || {};
+  const userId = authUser?._id || authUser?.id;
+
+  const iframeRef   = useRef(null);
   const progressRef = useRef(null);
-  const timerRef = useRef(null);
+  const timerRef    = useRef(null);
 
   const [songs, setSongs]               = useState([]);
   const [topTracks, setTopTracks]       = useState([]);
@@ -44,10 +48,37 @@ export default function Music() {
   const [elapsed, setElapsed]           = useState(0);
   const [isDragging, setIsDragging]     = useState(false);
   const [showIntro, setShowIntro]       = useState(true);
-  const [liked, setLiked]               = useState({});
+  const [liked, setLiked]               = useState({});     // { videoId: songObject }
+  const [likedOrder, setLikedOrder]     = useState([]);     // ordered list of liked video IDs
   const [volume, setVolume]             = useState(80);
 
   const current = songs[currentIndex] || null;
+
+  // Load liked songs from localStorage on mount (per user)
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      const stored = localStorage.getItem(`zynk_liked_songs_${userId}`);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        // parsed is array of song objects
+        const map = {};
+        const ids = [];
+        parsed.forEach(s => { map[s.id] = s; ids.push(s.id); });
+        setLiked(map);
+        setLikedOrder(ids);
+      }
+    } catch {}
+  }, [userId]);
+
+  // Persist liked songs to localStorage whenever they change
+  const persistLiked = (newMap, newOrder) => {
+    if (!userId) return;
+    try {
+      const arr = newOrder.map(id => newMap[id]).filter(Boolean);
+      localStorage.setItem(`zynk_liked_songs_${userId}`, JSON.stringify(arr));
+    } catch {}
+  };
 
   useEffect(() => {
     const t = setTimeout(() => setShowIntro(false), 2000);
@@ -98,9 +129,33 @@ export default function Music() {
 
   const handleNext = () => { if (!songs.length) return; setCurrentIndex(p=>(p+1)%songs.length); setElapsed(0); setProgress(0); setIsPlaying(true); };
   const handlePrev = () => { if (!songs.length) return; setCurrentIndex(p=>(p-1+songs.length)%songs.length); setElapsed(0); setProgress(0); setIsPlaying(true); };
-  const playSong = (idx) => { setCurrentIndex(idx); setElapsed(0); setProgress(0); setTimeout(()=>setIsPlaying(true),80); };
+  const playSong   = (idx) => { setCurrentIndex(idx); setElapsed(0); setProgress(0); setTimeout(()=>setIsPlaying(true),80); };
   const togglePlay = () => setIsPlaying(p=>!p);
-  const toggleLike = (id, e) => { e.stopPropagation(); setLiked(p=>({...p,[id]:!p[id]})); };
+
+  // ── FIXED: toggleLike persists per user to localStorage ──
+  const toggleLike = (song, e) => {
+    e.stopPropagation();
+    if (!song?.id) return;
+
+    setLiked(prev => {
+      const newMap = { ...prev };
+      let newOrder = [...likedOrder];
+
+      if (newMap[song.id]) {
+        // Unlike
+        delete newMap[song.id];
+        newOrder = newOrder.filter(id => id !== song.id);
+      } else {
+        // Like — store full song object
+        newMap[song.id] = song;
+        newOrder = [song.id, ...newOrder]; // newest first
+      }
+
+      setLikedOrder(newOrder);
+      persistLiked(newMap, newOrder);
+      return newMap;
+    });
+  };
 
   const handleProgressClick = (e) => {
     if (!progressRef.current || !current) return;
@@ -139,18 +194,15 @@ export default function Music() {
         <p style={{ color:"rgba(255,255,255,0.35)", letterSpacing:"0.5em", fontSize:11, textTransform:"uppercase", marginTop:12 }}>Zynk Audio</p>
       </div>
 
-      {/* ── MAIN LAYOUT ── */}
       <div style={{ flex:1, display:"flex", overflow:"hidden" }}>
 
         {/* LEFT SIDEBAR */}
         <aside style={{ width:220, background:"#000", display:"flex", flexDirection:"column", flexShrink:0, borderRight:"1px solid rgba(255,255,255,0.06)" }}>
-          {/* Logo */}
           <div style={{ padding:"24px 20px 16px", display:"flex", alignItems:"center", gap:10 }}>
             <div onClick={()=>navigate("/home")} style={{ width:32, height:32, background:"#1db954", borderRadius:9, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:900, fontStyle:"italic", fontSize:15, color:"#000", cursor:"pointer" }}>Z</div>
             <span style={{ fontSize:15, fontWeight:700, color:"#fff", letterSpacing:"-0.02em" }}>Zynk Music</span>
           </div>
 
-          {/* Nav items */}
           <nav style={{ padding:"0 10px", flex:1 }}>
             {SIDEBAR_NAV.map(item => (
               <div key={item.label} onClick={()=>setActiveNav(item.label)}
@@ -168,7 +220,6 @@ export default function Music() {
 
             <div style={{ height:1, background:"rgba(255,255,255,0.07)", margin:"14px 12px" }} />
 
-            {/* Playlists / quick access */}
             <p style={{ fontSize:11, fontWeight:700, color:"rgba(255,255,255,0.25)", letterSpacing:"0.1em", textTransform:"uppercase", padding:"0 12px", marginBottom:10 }}>Frequencies</p>
             {MOOD_SECTIONS.slice(0,4).map(m => (
               <div key={m.label} onClick={()=>fetchSongs(m.query,"main")}
@@ -182,7 +233,6 @@ export default function Music() {
             ))}
           </nav>
 
-          {/* Now playing mini in sidebar */}
           {current && (
             <div style={{ margin:10, padding:"12px", borderRadius:12, background:"rgba(29,185,84,0.1)", border:"1px solid rgba(29,185,84,0.2)" }}>
               <p style={{ fontSize:10, fontWeight:700, color:"#1db954", letterSpacing:"0.12em", textTransform:"uppercase", margin:"0 0 8px" }}>Now Playing</p>
@@ -200,7 +250,6 @@ export default function Music() {
         {/* CENTER CONTENT */}
         <main style={{ flex:1, overflowY:"auto", background:"linear-gradient(180deg,#1a1a2e 0%,#121212 300px)", scrollbarWidth:"none" }}>
 
-          {/* Top bar */}
           <div style={{ position:"sticky", top:0, zIndex:50, background:"rgba(18,18,18,0.92)", backdropFilter:"blur(20px)", padding:"12px 24px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:16, borderBottom:"1px solid rgba(255,255,255,0.04)" }}>
             <div style={{ display:"flex", gap:8 }}>
               {["◀","▶"].map((a,i) => (
@@ -216,9 +265,14 @@ export default function Music() {
                   style={{ width:"100%", padding:"9px 12px 9px 34px", borderRadius:100, background:"rgba(255,255,255,0.1)", border:"1px solid rgba(255,255,255,0.08)", color:"#fff", fontSize:13, outline:"none", fontFamily:"inherit", boxSizing:"border-box" }} />
               </div>
             </form>
-            <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-              <img src="https://i.pravatar.cc/150?u=me" onClick={()=>navigate("/profile")} alt="me" style={{ width:32, height:32, borderRadius:"50%", objectFit:"cover", border:"2px solid #1db954", cursor:"pointer" }} />
-              <span style={{ fontSize:13, fontWeight:600, color:"#fff" }}>You</span>
+            <div style={{ display:"flex", alignItems:"center", gap:10, cursor:"pointer" }} onClick={()=>navigate("/profile")}>
+              <div style={{ width:32, height:32, borderRadius:"50%", background:"#6366f1", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700, color:"#fff", border:"2px solid #1db954", overflow:"hidden" }}>
+                {authUser?.profilePic
+                  ? <img src={authUser.profilePic} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+                  : (authUser?.username||"U")[0].toUpperCase()
+                }
+              </div>
+              <span style={{ fontSize:13, fontWeight:600, color:"#fff" }}>{authUser?.username || "You"}</span>
             </div>
           </div>
 
@@ -247,7 +301,7 @@ export default function Music() {
                             <p style={{ fontSize:12, color:"rgba(255,255,255,0.4)", margin:"2px 0 0" }}>{song.artist}</p>
                           </div>
                           <span style={{ fontSize:12, color:"rgba(255,255,255,0.3)", flexShrink:0, marginRight:8 }}>{song.duration}</span>
-                          <button onClick={e=>toggleLike(song.id,e)} style={{ background:"none", border:"none", cursor:"pointer", padding:4, color: liked[song.id] ? "#1db954" : "rgba(255,255,255,0.3)", transition:"color 0.2s", flexShrink:0 }}>
+                          <button onClick={e=>toggleLike(song,e)} style={{ background:"none", border:"none", cursor:"pointer", padding:4, color: liked[song.id] ? "#1db954" : "rgba(255,255,255,0.3)", transition:"color 0.2s", flexShrink:0 }}>
                             <svg width="16" height="16" fill={liked[song.id]?"currentColor":"none"} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
                           </button>
                           <span style={{ fontSize:11, color:"rgba(255,255,255,0.25)", flexShrink:0 }}>{song.plays}</span>
@@ -298,17 +352,14 @@ export default function Music() {
                         onMouseLeave={e=>{ if(!active) e.currentTarget.style.background="transparent"; }}
                       >
                         <span style={{ width:20, fontSize:12, color: active ? "#1db954" : "rgba(255,255,255,0.2)", fontWeight:600, textAlign:"center", flexShrink:0 }}>
-                          {active && isPlaying
-                            ? <span style={{ color:"#1db954" }}>♪</span>
-                            : idx+1
-                          }
+                          {active && isPlaying ? <span style={{ color:"#1db954" }}>♪</span> : idx+1}
                         </span>
                         <img src={song.cover} alt="" style={{ width:40, height:40, borderRadius:8, objectFit:"cover", flexShrink:0 }} />
                         <div style={{ flex:1, minWidth:0 }}>
                           <p style={{ fontSize:13, fontWeight:700, color: active ? "#fff" : "rgba(255,255,255,0.82)", margin:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{song.title}</p>
                           <p style={{ fontSize:12, color:"rgba(255,255,255,0.35)", margin:"2px 0 0" }}>{song.artist}</p>
                         </div>
-                        <button onClick={e=>toggleLike(song.id,e)} style={{ background:"none", border:"none", cursor:"pointer", padding:4, color: liked[song.id] ? "#1db954" : "rgba(255,255,255,0.2)", transition:"color 0.2s", flexShrink:0 }}>
+                        <button onClick={e=>toggleLike(song,e)} style={{ background:"none", border:"none", cursor:"pointer", padding:4, color: liked[song.id] ? "#1db954" : "rgba(255,255,255,0.2)", transition:"color 0.2s", flexShrink:0 }}>
                           <svg width="15" height="15" fill={liked[song.id]?"currentColor":"none"} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
                         </button>
                         <span style={{ fontSize:12, color:"rgba(255,255,255,0.25)", flexShrink:0 }}>{song.duration}</span>
@@ -325,7 +376,6 @@ export default function Music() {
         <aside style={{ width:260, background:"#000", borderLeft:"1px solid rgba(255,255,255,0.06)", overflowY:"auto", scrollbarWidth:"none", flexShrink:0 }}>
           <div style={{ padding:"20px 16px" }}>
 
-            {/* Top Artists */}
             <div style={{ marginBottom:28 }}>
               <h3 style={{ fontSize:15, fontWeight:700, letterSpacing:"-0.02em", marginBottom:14, color:"#fff" }}>Top Artists</h3>
               {TOP_ARTISTS.map(a => (
@@ -345,7 +395,18 @@ export default function Music() {
 
             <div style={{ height:1, background:"rgba(255,255,255,0.06)", marginBottom:24 }} />
 
-            {/* Moods quick picks */}
+            {/* Liked songs count in right panel */}
+            {likedOrder.length > 0 && (
+              <div style={{ marginBottom:24 }}>
+                <h3 style={{ fontSize:15, fontWeight:700, letterSpacing:"-0.02em", marginBottom:14, color:"#fff" }}>Liked Songs</h3>
+                <div style={{ padding:"12px 14px", borderRadius:12, background:"rgba(29,185,84,0.08)", border:"1px solid rgba(29,185,84,0.18)" }}>
+                  <div style={{ fontSize:22, fontWeight:900, color:"#1db954", letterSpacing:"-0.03em" }}>{likedOrder.length}</div>
+                  <div style={{ fontSize:11, color:"rgba(255,255,255,0.4)", marginTop:2 }}>songs liked</div>
+                  <button onClick={()=>navigate("/profile")} style={{ marginTop:10, fontSize:11, color:"#1db954", background:"none", border:"none", cursor:"pointer", fontFamily:"inherit", fontWeight:600, padding:0 }}>View on Profile →</button>
+                </div>
+              </div>
+            )}
+
             <div>
               <h3 style={{ fontSize:15, fontWeight:700, letterSpacing:"-0.02em", marginBottom:14, color:"#fff" }}>Quick Play</h3>
               <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
@@ -366,10 +427,9 @@ export default function Music() {
         </aside>
       </div>
 
-      {/* ── BOTTOM PLAYER BAR ── */}
+      {/* BOTTOM PLAYER BAR */}
       <div style={{ height:90, background:"#000", borderTop:"1px solid rgba(255,255,255,0.08)", display:"flex", alignItems:"center", padding:"0 24px", gap:16, flexShrink:0, zIndex:100 }}>
 
-        {/* Song info */}
         <div style={{ width:220, display:"flex", alignItems:"center", gap:12, flexShrink:0 }}>
           {current
             ? <>
@@ -378,7 +438,7 @@ export default function Music() {
                   <p style={{ fontSize:13, fontWeight:700, color:"#fff", margin:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{current.title}</p>
                   <p style={{ fontSize:12, color:"rgba(255,255,255,0.4)", margin:"3px 0 0", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{current.artist}</p>
                 </div>
-                <button onClick={e=>current&&toggleLike(current.id,e)} style={{ background:"none", border:"none", cursor:"pointer", color: current&&liked[current.id] ? "#1db954" : "rgba(255,255,255,0.3)", flexShrink:0, padding:4, transition:"color 0.2s" }}>
+                <button onClick={e=>current&&toggleLike(current,e)} style={{ background:"none", border:"none", cursor:"pointer", color: current&&liked[current.id] ? "#1db954" : "rgba(255,255,255,0.3)", flexShrink:0, padding:4, transition:"color 0.2s" }}>
                   <svg width="16" height="16" fill={current&&liked[current.id]?"currentColor":"none"} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
                 </button>
               </>
@@ -386,10 +446,8 @@ export default function Music() {
           }
         </div>
 
-        {/* Center controls + progress */}
         <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:8 }}>
           <div style={{ display:"flex", alignItems:"center", gap:18 }}>
-            {/* Shuffle */}
             <button style={{ background:"none", border:"none", cursor:"pointer", color:"rgba(255,255,255,0.4)", padding:4, transition:"color 0.2s" }}
               onMouseEnter={e=>{ e.currentTarget.style.color="#fff"; }} onMouseLeave={e=>{ e.currentTarget.style.color="rgba(255,255,255,0.4)"; }}>
               <svg width="17" height="17" fill="currentColor" viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
@@ -400,8 +458,8 @@ export default function Music() {
             </button>
             <button onClick={togglePlay}
               style={{ width:40, height:40, borderRadius:"50%", background:"#fff", border:"none", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", transition:"transform 0.15s, background 0.15s" }}
-              onMouseEnter={e=>{ e.currentTarget.style.transform="scale(1.08)"; e.currentTarget.style.background="#f0f0f0"; }}
-              onMouseLeave={e=>{ e.currentTarget.style.transform="scale(1)"; e.currentTarget.style.background="#fff"; }}
+              onMouseEnter={e=>{ e.currentTarget.style.transform="scale(1.08)"; }}
+              onMouseLeave={e=>{ e.currentTarget.style.transform="scale(1)"; }}
             >
               {isPlaying
                 ? <svg width="16" height="16" fill="#000" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
@@ -412,14 +470,12 @@ export default function Music() {
               onMouseEnter={e=>{ e.currentTarget.style.color="#fff"; }} onMouseLeave={e=>{ e.currentTarget.style.color="rgba(255,255,255,0.6)"; }}>
               <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>
             </button>
-            {/* Repeat */}
             <button style={{ background:"none", border:"none", cursor:"pointer", color:"rgba(255,255,255,0.4)", padding:4, transition:"color 0.2s" }}
               onMouseEnter={e=>{ e.currentTarget.style.color="#fff"; }} onMouseLeave={e=>{ e.currentTarget.style.color="rgba(255,255,255,0.4)"; }}>
               <svg width="17" height="17" fill="currentColor" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
             </button>
           </div>
 
-          {/* Progress bar */}
           <div style={{ display:"flex", alignItems:"center", gap:10, width:"100%", maxWidth:500 }}>
             <span style={{ fontSize:11, color:"rgba(255,255,255,0.3)", minWidth:30, textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{fmt(elapsed)}</span>
             <div
@@ -436,7 +492,6 @@ export default function Music() {
           </div>
         </div>
 
-        {/* Volume */}
         <div style={{ width:160, display:"flex", alignItems:"center", gap:8, flexShrink:0, justifyContent:"flex-end" }}>
           <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} style={{ color:"rgba(255,255,255,0.4)", flexShrink:0 }}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M15.536 8.464a5 5 0 010 7.072M12 6a7.975 7.975 0 015.657 2.343M12 6L6.343 8.343A2 2 0 005 10.172v3.656a2 2 0 001.343 1.829L12 18V6z" />
