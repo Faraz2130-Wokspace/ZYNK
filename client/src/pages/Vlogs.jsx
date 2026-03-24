@@ -3,87 +3,51 @@ import { useNavigate } from "react-router-dom";
 
 const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY;
 
+// ── PREMIUM VLOG FILTERS ──
+// These queries are highly targeted to pull in cinematic, aesthetic, and professional content.
 const CATEGORY_QUERIES = {
-  "All": [
-    "best vlogs 2024",
-    "trending youtube videos",
-    "most popular videos worldwide",
-    "viral youtube 2024",
-    "top youtube creators 2024",
-    "best youtube channels 2024",
+  "Cinematic": [
+    "cinematic travel film 4k",
+    "sony fx3 cinematic vlog",
+    "short film aesthetic 4k",
+    "cinematic daily vlog",
   ],
-  "Tech": [
-    "best tech review 2024",
-    "new gadgets unboxing",
-    "technology explained",
-    "best smartphones 2024",
-    "AI technology 2024",
-    "apple vs samsung 2024",
+  "Tech & Code": [
+    "software engineer day in the life aesthetic",
+    "coding mechanical keyboard asmr",
+    "desk setup aesthetic productivity",
+    "silicon valley tech vlog",
   ],
-  "Entertainment": [
-    "best entertainment youtube",
-    "funny viral videos 2024",
-    "comedy videos youtube",
-    "reaction videos 2024",
-    "roast videos youtube",
-    "best youtube drama 2024",
-  ],
-  "Gaming": [
-    "best gaming videos 2024",
-    "minecraft gameplay",
-    "GTA 5 funny moments",
-    "gaming highlights 2024",
-    "esports moments 2024",
-    "game review 2024",
+  "3D & Design": [
+    "blender 3d environment process",
+    "ui ux design workflow vlog",
+    "graphic design studio vlog",
+    "digital art process aesthetic",
   ],
   "Lifestyle": [
-    "lifestyle vlog 2024",
-    "day in my life vlog",
-    "morning routine youtube",
-    "minimalism lifestyle vlog",
-    "luxury lifestyle vlog",
-    "college vlog 2024",
+    "silent vlog aesthetic daily routine",
+    "minimalist living apartment tour",
+    "slow living aesthetic vlog",
+    "cozy weekend vlog aesthetic",
   ],
-  "Travel": [
-    "best travel vlog 2024",
-    "solo travel vlog",
-    "india travel vlog",
-    "europe travel vlog",
-    "budget travel 2024",
-    "hidden places travel vlog",
+  "Travel Films": [
+    "4k cinematic travel documentary",
+    "japan cinematic travel film",
+    "europe solo travel aesthetic",
+    "cinematic nature drone 4k",
   ],
   "Productivity": [
-    "productivity tips youtube",
-    "study with me vlog",
-    "self improvement youtube",
-    "morning routine productive",
-    "how to be productive",
-    "focus and work vlog",
+    "study with me pomodoro aesthetic",
+    "notion setup productivity vlog",
+    "deep work routine aesthetic",
+    "reset routine aesthetic",
   ],
-  "Music": [
-    "best music videos 2024",
-    "official music video new",
-    "bollywood songs 2024",
-    "english songs music video",
-    "live concert performance",
-    "music reaction video",
-  ],
-  "Sports": [
-    "best sports highlights 2024",
-    "cricket best moments",
-    "football goals 2024",
-    "NBA highlights 2024",
-    "sports documentary",
-    "athlete training vlog",
-  ],
-  "Food": [
-    "best food vlog 2024",
-    "street food india",
-    "cooking recipe youtube",
-    "mukbang youtube",
-    "restaurant review vlog",
-    "food challenge youtube",
-  ],
+  "Podcasts": [
+    "tech podcast full episode",
+    "design studio interview podcast",
+    "startup founder interview 4k",
+    "creative process podcast",
+  ]
 };
 
 const CATEGORIES = Object.keys(CATEGORY_QUERIES);
@@ -357,15 +321,17 @@ export default function Vlogs() {
         return;
       }
 
+      // ── ADDED HIGH DEFINITION AND ENGLISH FILTERS ──
       const sParams = new URLSearchParams({
         part: "snippet",
         q,
         type: "video",
         maxResults: "20",
         order: "relevance",
-        // KEY FIX: only fetch medium/long videos — no shorts
-        videoDuration: "medium",
+        videoDuration: "medium", // Keeps them vlog length
         videoEmbeddable: "true",
+        videoDefinition: "high", // Forces HD/4K videos
+        relevanceLanguage: "en", // Forces English language to cut out regional spam
         key: API_KEY,
       });
       if (pageToken) sParams.set("pageToken", pageToken);
@@ -436,7 +402,6 @@ export default function Vlogs() {
     }
   }, [loadingMore, nextPageToken, activeCategory, queryIndex, fetchVideos]);
 
-  // Auto infinite scroll
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => { if (entries[0].isIntersecting && !loading && !loadingMore) handleLoadMore(); },
@@ -454,14 +419,12 @@ export default function Vlogs() {
   return (
     <div style={{ minHeight: "100vh", background: "#0d0d0d", color: "#fff", overflowX: "hidden", fontFamily: "'Inter', system-ui, sans-serif" }}>
 
-      {/* Background */}
       <div style={{ position: "fixed", inset: 0, zIndex: 0, overflow: "hidden", pointerEvents: "none" }}>
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(160deg, #0a0a0a 0%, #111 50%, #0d0d0d 100%)" }} />
         <div style={{ position: "absolute", top: "-20%", left: "20%", width: "60vw", height: "60vw", background: "radial-gradient(ellipse, rgba(255,255,255,0.015), transparent 70%)", borderRadius: "50%", filter: "blur(80px)" }} />
         <div style={{ position: "absolute", bottom: "10%", right: "10%", width: "40vw", height: "40vw", background: "radial-gradient(ellipse, rgba(255,255,255,0.01), transparent 70%)", borderRadius: "50%", filter: "blur(100px)" }} />
       </div>
 
-      {/* Intro */}
       <div style={{
         position: "fixed", inset: 0, zIndex: 200,
         display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
@@ -478,11 +441,9 @@ export default function Vlogs() {
         </p>
       </div>
 
-      {/* Sidebar trigger */}
       <div onMouseEnter={() => setSidebarVisible(true)}
         style={{ position: "fixed", left: 0, top: 0, bottom: 0, width: 18, zIndex: 101 }} />
 
-      {/* Sidebar */}
       <aside
         onMouseEnter={() => setSidebarVisible(true)}
         onMouseLeave={() => setSidebarVisible(false)}
@@ -530,13 +491,11 @@ export default function Vlogs() {
         />
       </aside>
 
-      {/* Main */}
       <div style={{
         position: "relative", zIndex: 1,
         opacity: showIntro ? 0 : 1, filter: showIntro ? "blur(8px)" : "none",
         transition: "opacity 1.5s ease, filter 1.5s ease", minHeight: "100vh",
       }}>
-        {/* Sticky header */}
         <div style={{
           position: "sticky", top: 0, zIndex: 50,
           padding: "20px 24px 16px",
@@ -613,7 +572,6 @@ export default function Vlogs() {
             {loadingMore && Array.from({ length: 4 }).map((_, i) => <VideoSkeleton key={"m" + i} />)}
           </div>
 
-          {/* Infinite scroll sentinel */}
           <div ref={bottomRef} style={{ height: 60, marginTop: 20 }} />
 
           {!loading && !loadingMore && videos.length > 0 && (

@@ -18,9 +18,7 @@ function timeAgo(utc) {
 
 function buildAvatarUrl(pic) {
   if (!pic) return null;
-  // If it's already a full URL or a base64 preview, don't touch it.
   if (pic.startsWith("http") || pic.startsWith("data:")) return pic;
-  // Otherwise, it's a raw filename from the DB. Attach the backend URL.
   return `${IMAGE_BASE_URL}/${pic}`;
 }
 
@@ -237,55 +235,6 @@ function SearchDropdown({ results, loading, query, onSelect }) {
             ))
       }
     </div>
-  );
-}
-
-// ── Hover nav ─────────────────────────────────────────────
-function HoverNav({ navigate, authUser, onRefresh }) {
-  const [open, setOpen] = useState(false);
-  const NAV = [
-    { label: "Home",     icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6", route: "/home",     active: true },
-    { label: "Reels",    icon: "M21 12a9 9 0 11-18 0 9 9 0 0118 0zM15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z", route: "/reels" },
-    { label: "Vlogs",    icon: "M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z", route: "/vlogs" },
-    { label: "Music",    icon: "M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3", route: "/music" },
-    { label: "Chat",     icon: "M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z", route: "/chat" },
-    { label: "Profile",  icon: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z", route: "/profile" },
-    { label: "Settings", icon: "M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065zM15 12a3 3 0 11-6 0 3 3 0 016 0z", route: "/settings" },
-  ];
-  return (
-    <>
-      <div style={{ position: "fixed", top: 22, left: 22, zIndex: 300 }} onMouseEnter={() => setOpen(true)}>
-        <div onClick={onRefresh} style={{ width: 42, height: 42, background: "linear-gradient(135deg,#10b981,#059669)", borderRadius: 13, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontStyle: "italic", fontSize: 19, color: "#fff", cursor: "pointer", boxShadow: "0 0 22px rgba(16,185,129,0.55)", transition: "all 0.2s", userSelect: "none" }}
-          onMouseEnter={e => e.currentTarget.style.transform = "scale(1.1)"}
-          onMouseLeave={e => e.currentTarget.style.transform = "scale(1)"}
-        >Z</div>
-      </div>
-      <div onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
-        style={{ position: "fixed", left: 0, top: 0, bottom: 0, zIndex: 299, width: open ? 210 : 0, opacity: open ? 1 : 0, transform: open ? "translateX(0)" : "translateX(-20px)", transition: "width 0.3s cubic-bezier(0.16,1,0.3,1), opacity 0.26s ease, transform 0.3s cubic-bezier(0.16,1,0.3,1)", pointerEvents: open ? "auto" : "none", overflow: "hidden" }}>
-        <div style={{ width: 210, height: "100%", background: "rgba(3,3,10,0.92)", backdropFilter: "blur(36px)", WebkitBackdropFilter: "blur(36px)", borderRight: "1px solid rgba(255,255,255,0.06)", display: "flex", flexDirection: "column", padding: "96px 14px 28px", boxShadow: "10px 0 50px rgba(0,0,0,0.7)" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 3, flex: 1 }}>
-            {NAV.map((item, i) => (
-              <div key={item.label} onClick={() => { navigate(item.route); setOpen(false); }}
-                style={{ display: "flex", alignItems: "center", gap: 11, padding: "10px 13px", borderRadius: 13, cursor: "pointer", background: item.active ? "rgba(16,185,129,0.1)" : "transparent", border: item.active ? "1px solid rgba(16,185,129,0.2)" : "1px solid transparent", color: item.active ? "#10b981" : "rgba(255,255,255,0.48)", transition: "all 0.18s", animation: open ? `navIn 0.28s ease ${i * 0.035}s both` : "none" }}
-                onMouseEnter={e => { if (!item.active) { e.currentTarget.style.background = "rgba(255,255,255,0.06)"; e.currentTarget.style.color = "#fff"; } }}
-                onMouseLeave={e => { if (!item.active) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(255,255,255,0.48)"; } }}
-              >
-                <svg width="17" height="17" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
-                <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: "-0.01em", whiteSpace: "nowrap" }}>{item.label}</span>
-              </div>
-            ))}
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "11px 13px", borderTop: "1px solid rgba(255,255,255,0.06)", cursor: "pointer" }} onClick={() => navigate("/profile")}>
-            <UserAvatar src={authUser?.profilePic} username={authUser?.username} userId={authUser?._id || authUser?.id} size={34} style={{ border: "2px solid rgba(16,185,129,0.4)" }} />
-            <div>
-              <p style={{ fontSize: 12, fontWeight: 700, color: "#fff", margin: 0 }}>My Profile</p>
-              <p style={{ fontSize: 10, color: "rgba(255,255,255,0.28)", margin: "1px 0 0" }}>View →</p>
-            </div>
-          </div>
-        </div>
-      </div>
-      {!open && <div onMouseEnter={() => setOpen(true)} style={{ position: "fixed", left: 0, top: 0, bottom: 0, width: 18, zIndex: 298 }} />}
-    </>
   );
 }
 
@@ -612,13 +561,14 @@ export default function Home() {
   const isLoading = postsLoading && newsLoading;
 
   return (
-    <div style={{ minHeight: "100vh", color: "#fff", fontFamily: "inherit", background: "#080810", overflowX: "hidden" }}>
+    // 🔥 THE FIX: Added height: "100vh" and overflowY: "auto" so the entire Home page handles its own scroll inside the MainLayout container
+    <div style={{ height: "100vh", overflowY: "auto", overflowX: "hidden", color: "#fff", fontFamily: "inherit", background: "#080810" }}>
+      
       <GalaxyBg />
-      <HoverNav navigate={navigate} authUser={authUser}
-        onRefresh={() => { fetchPosts(); fetchNews(); fetchNetworkActivity(); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-      />
 
-      <div style={{ position: "relative", zIndex: 10, minHeight: "100vh", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "14px 12px 40px 68px" }}>
+      {/* 🔥 THE FIX: Removed the padding-left: 68px since MainLayout handles sidebar spacing now! */}
+      <div style={{ position: "relative", zIndex: 10, minHeight: "100vh", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "20px 24px 80px 24px" }}>
+        
         <div style={{ width: "100%", maxWidth: 1340, background: "rgba(10,10,22,0.55)", backdropFilter: "blur(52px)", WebkitBackdropFilter: "blur(52px)", borderRadius: 24, border: "1px solid rgba(255,255,255,0.1)", borderTop: "1px solid rgba(255,255,255,0.16)", boxShadow: "0 24px 80px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08)", overflow: "hidden", minHeight: "calc(100vh - 36px)" }}>
 
           {/* ── TOP NAV ── */}
@@ -626,7 +576,7 @@ export default function Home() {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: 16 }}>
 
               {/* Search */}
-              <div style={{ paddingLeft: 38 }} ref={searchRef}>
+              <div ref={searchRef}>
                 <div style={{ position: "relative" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 9, background: "rgba(255,255,255,0.055)", border: "1px solid rgba(255,255,255,0.09)", borderRadius: 100, padding: "8px 16px", width: 280, transition: "all 0.2s" }}
                     onFocusCapture={e => { e.currentTarget.style.borderColor = "rgba(16,185,129,0.45)"; e.currentTarget.style.background = "rgba(255,255,255,0.08)"; }}

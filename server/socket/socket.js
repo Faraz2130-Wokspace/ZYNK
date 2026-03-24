@@ -1,38 +1,45 @@
 const { Server } = require("socket.io");
 
-const onlineUsers = new Map();
+const userSocketMap = {}; 
 
-function initSocket(server) {
+const initSocket = (server) => {
   const io = new Server(server, {
     cors: {
-      origin: process.env.CLIENT_URL || "http://localhost:5173",
+      origin: "http://localhost:5173", // Your React frontend URL
       methods: ["GET", "POST"],
-      credentials: true,
+      credentials: true, // <--- THIS IS THE MAGIC FIX FOR THE RED ERROR!
     },
   });
 
   io.on("connection", (socket) => {
+    console.log("🟢 A user connected:", socket.id);
+
     const userId = socket.handshake.query.userId;
-    if (userId) {
-      onlineUsers.set(userId, socket.id);
-      io.emit("onlineUsers", Array.from(onlineUsers.keys()));
+    
+    if (userId && userId !== "undefined" && userId !== "null") {
+      userSocketMap[userId] = socket.id;
+      // MATCHED WITH FRONTEND: Emitting "onlineUsers" instead of "getOnlineUsers"
+      io.emit("onlineUsers", Object.keys(userSocketMap));
     }
 
     socket.on("sendMessage", ({ receiverId, message }) => {
-      const receiverSocketId = onlineUsers.get(receiverId);
+      const receiverSocketId = userSocketMap[receiverId];
       if (receiverSocketId) {
         io.to(receiverSocketId).emit("newMessage", message);
       }
     });
 
     socket.on("disconnect", () => {
-      if (userId) onlineUsers.delete(userId);
-      io.emit("onlineUsers", Array.from(onlineUsers.keys()));
+      console.log("🔴 User disconnected:", socket.id);
+      if (userId) {
+        delete userSocketMap[userId];
+        // MATCHED WITH FRONTEND
+        io.emit("onlineUsers", Object.keys(userSocketMap));
+      }
     });
   });
 
   return io;
-}
+};
 
-module.exports = { initSocket };
-
+module.exports = { initSocket, userSocketMap };

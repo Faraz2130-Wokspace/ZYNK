@@ -1,6 +1,7 @@
 const Post = require("../models/post");
 const User = require("../models/user");
 const { successResponse, errorResponse } = require("../utils/apiResponse");
+const { createNotification } = require("./notification.controller");
 
 // ── Helper: attach user info to an array of posts ──
 // This is what makes posts show the real poster's name/avatar
@@ -90,6 +91,14 @@ async function likePost(req, res) {
       post.likes.splice(idx, 1);
     } else {
       post.likes.push(userId);
+      // Fire notification only on like, not unlike
+      createNotification({
+        recipient: String(post.userId),
+        sender:    userId,
+        type:      "like",
+        postId:    String(post._id),
+        message:   "liked your post",
+      });
     }
 
     await post.save();
@@ -117,6 +126,13 @@ async function commentPost(req, res) {
     });
 
     await post.save();
+    createNotification({
+      recipient: String(post.userId),
+      sender:    String(req.user.id),
+      type:      "comment",
+      postId:    String(post._id),
+      message:   "commented on your post",
+    });
 
     // Return the full updated post with user populated
     const [populated] = await populateUsers([post]);

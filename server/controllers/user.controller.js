@@ -1,9 +1,7 @@
 const User = require("../models/user");
 const Post = require("../models/post");
 const { successResponse, errorResponse } = require("../utils/apiResponse");
-// TEMPORARILY DISABLED TO PREVENT CRASH
-// const { createNotification } = require("./notification.controller");
-
+const { createNotification } = require("./notification.controller");
 async function getAllUsers(req, res) {
   try {
     const users = await User.find({})
@@ -106,13 +104,12 @@ async function followUser(req, res) {
     await User.findByIdAndUpdate(id,            { $push: { followers: String(currentUserId) } });
     await User.findByIdAndUpdate(currentUserId, { $push: { following: String(id) } });
 
-    // TEMPORARILY DISABLED TO PREVENT CRASH
-    // await createNotification({
-    //   recipient: String(id),
-    //   sender:    String(currentUserId),
-    //   type:      "follow",
-    //   message:   "started following you",
-    // });
+    createNotification({
+      recipient: String(id),
+      sender:    String(currentUserId),
+      type:      "follow",
+      message:   "started following you",
+    });
 
     return successResponse(res, { message: "User followed", following: true });
   } catch (error) {
