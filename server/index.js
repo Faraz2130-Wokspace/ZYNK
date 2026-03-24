@@ -15,6 +15,7 @@ const { connectDB }       = require("./config/db");
 const { healthCheck }     = require("./utils/healthcheck");
 const { generalLimiter }  = require("./middleware/rateLimit.middleware");
 const { initSocket }      = require("./socket/socket");
+const notificationRoutes = require("./routes/notifications");
 
 const app = express();
 
@@ -45,6 +46,7 @@ app.use('/api/posts',    postRoute);
 app.use('/api/users',    userRoute);
 app.use('/api/messages', messageRoute);
 app.get('/api/health',   healthCheck);
+app.use("/api/notifications", notificationRoutes);
 
 app.get('/', (req, res) => {
   res.send('Zynk Server is Flying! 🚀');

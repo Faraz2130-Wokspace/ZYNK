@@ -40,13 +40,85 @@ function Toggle({ value, onChange, accent }) {
 }
 
 // ─── Account Tab ───────────────────────────────────────────
+// ─── Account Tab ───────────────────────────────────────────
 function AccountTab() {
   const { accent, fontSize } = React.useContext(AppCtx);
-  const [name, setName] = useState("Faraz Syed");
-  const [username, setUsername] = useState("farazsyed132");
-  const [bio, setBio] = useState("Building the next generation of social media. Software Developer.");
+  const { user: authUser, updateUser } = useAuth(); // Grabs REAL user data
+
+  const [name, setName] = useState(authUser?.name || authUser?.username || "");
+  const [username, setUsername] = useState(authUser?.username || "");
+  const [bio, setBio] = useState(authUser?.bio || "");
   const [saved, setSaved] = useState(false);
-  const handleSave = () => { setSaved(true); setTimeout(() => setSaved(false), 2500); };
+  const [uploading, setUploading] = useState(false);
+  
+  const fileInputRef = useRef(null);
+  const IMAGE_BASE_URL = "http://localhost:5001/images";
+
+  // Safely construct the avatar URL
+  const getAvatarUrl = (pic) => {
+    if (!pic) return null;
+    if (pic.startsWith("http") || pic.startsWith("data:")) return pic;
+    return `${IMAGE_BASE_URL}/${pic}`;
+  };
+
+  const avatarSrc = getAvatarUrl(authUser?.profilePic) || null;
+  const initials = (authUser?.username || "U")[0].toUpperCase();
+
+  // REAL Image Upload Logic
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("profilePic", file);
+      const token = localStorage.getItem("token");
+      
+      const res = await fetch(`http://localhost:5001/api/users/${authUser._id || authUser.id}`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData
+      });
+      
+      const data = await res.json();
+      const updated = data?.data || data;
+      
+      if (updated?.profilePic) {
+        // This updates your global state instantly!
+        updateUser({ profilePic: updated.profilePic });
+      }
+    } catch (err) {
+      console.error("Upload error:", err);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  // REAL Text Save Logic
+  const handleSave = async () => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`http://localhost:5001/api/users/${authUser._id || authUser.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ name, username, bio })
+      });
+      
+      const data = await res.json();
+      const updated = data?.data || data;
+      
+      updateUser({ name: updated.name, username: updated.username, bio: updated.bio });
+
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (error) {
+      console.error("Save error", error);
+    }
+  };
 
   const inputStyle = { width: "100%", padding: "12px 14px", background: "rgba(0,0,0,0.3)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, color: "#fff", fontSize: fontSize, outline: "none", fontFamily: "inherit", boxSizing: "border-box", transition: "border-color 0.2s" };
   const labelStyle = { fontSize: "10px", fontWeight: 700, color: "rgba(255,255,255,0.35)", letterSpacing: "0.1em", textTransform: "uppercase" };
@@ -54,24 +126,26 @@ function AccountTab() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 18, padding: "16px 18px", borderRadius: 16, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        <div style={{ position: "relative", flexShrink: 0 }}>
-          <img src="https://i.pravatar.cc/150?u=me" style={{ width: 64, height: 64, borderRadius: "50%", objectFit: "cover", border: `3px solid ${accent}55`, boxShadow: `0 0 18px ${accent}22` }} />
-          <div style={{ position: "absolute", bottom: 0, right: 0, width: 20, height: 20, borderRadius: "50%", background: accent, border: "2px solid #0a1210", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+        <div style={{ position: "relative", flexShrink: 0, cursor: "pointer" }} onClick={() => fileInputRef.current?.click()}>
+          {avatarSrc ? (
+             <img src={avatarSrc} style={{ width: 64, height: 64, borderRadius: "50%", objectFit: "cover", border: `3px solid ${accent}55`, boxShadow: `0 0 18px ${accent}22` }} />
+          ) : (
+             <div style={{ width: 64, height: 64, borderRadius: "50%", background: accent, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, fontWeight: 800, color: "#000" }}>{initials}</div>
+          )}
+          <div style={{ position: "absolute", bottom: 0, right: 0, width: 20, height: 20, borderRadius: "50%", background: accent, border: "2px solid #0a1210", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3"><path d="M12 5v14M5 12h14"/></svg>
           </div>
         </div>
         <div>
-          <div style={{ fontSize: fontSize, fontWeight: 700, color: "#fff" }}>{name || "Your Name"}</div>
-          <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.35)", marginTop: 2 }}>@{username}</div>
-          <button style={{ marginTop: 8, fontSize: "11px", fontWeight: 700, color: "#000", background: "#fff", border: "none", padding: "4px 12px", borderRadius: 100, cursor: "pointer" }}>Change Photo</button>
+          <div style={{ fontSize: fontSize, fontWeight: 700, color: "#fff" }}>{authUser?.username || "Your Name"}</div>
+          <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.35)", marginTop: 2 }}>@{authUser?.username}</div>
+          <button onClick={() => fileInputRef.current?.click()} style={{ marginTop: 8, fontSize: "11px", fontWeight: 700, color: "#000", background: "#fff", border: "none", padding: "4px 12px", borderRadius: 100, cursor: "pointer" }}>
+            {uploading ? "Uploading..." : "Change Photo"}
+          </button>
+          <input type="file" accept="image/*" ref={fileInputRef} style={{ display: "none" }} onChange={handleImageUpload} />
         </div>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <label style={labelStyle}>Display Name</label>
-        <input value={name} onChange={e => setName(e.target.value)} style={inputStyle}
-          onFocus={e => e.target.style.borderColor = `${accent}88`} onBlur={e => e.target.style.borderColor = "rgba(255,255,255,0.08)"} />
-      </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <label style={labelStyle}>Username</label>
         <div style={{ position: "relative" }}>
@@ -82,7 +156,7 @@ function AccountTab() {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <label style={labelStyle}>Email Address</label>
-        <input disabled value="faraz@zynk.app" style={{ ...inputStyle, color: "rgba(255,255,255,0.3)", cursor: "not-allowed", background: "rgba(0,0,0,0.15)" }} />
+        <input disabled value={authUser?.email || ""} style={{ ...inputStyle, color: "rgba(255,255,255,0.3)", cursor: "not-allowed", background: "rgba(0,0,0,0.15)" }} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <label style={labelStyle}>Bio</label>

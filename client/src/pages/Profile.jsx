@@ -267,14 +267,17 @@ export default function Profile(){
       const data = await res.json();
       const updated = data?.data || data;
       if(updated?.profilePic){
-        setUser(prev=>({ ...prev, profilePic: updated.profilePic }));
-        setUploadPreview(null); // clear preview, use real DB URL now
-        // ── Sync to AuthContext + localStorage so nav avatar updates everywhere instantly ──
-        if(updateAuthUser) updateAuthUser({ profilePic: updated.profilePic, profilePicture: updated.profilePic });
+        // FIX: backend returns filename only — build full URL like PostCard does
+        const rawPic = updated.profilePic;
+        const fullPicUrl = rawPic.startsWith("http") ? rawPic : `${IMAGE_BASE_URL}/${rawPic}`;
+        setUser(prev=>({ ...prev, profilePic: fullPicUrl }));
+        setUploadPreview(null); // clear base64 preview, use real served URL
+        // Sync to AuthContext + localStorage so nav avatar updates everywhere instantly
+        if(updateAuthUser) updateAuthUser({ profilePic: fullPicUrl, profilePicture: fullPicUrl });
       }
     }catch(err){
       console.error("Profile pic upload error:", err);
-      // Preview stays so user sees their new pic even if upload failed
+      // Preview stays visible so user sees their pic even if upload failed
     }
   };
 
@@ -438,7 +441,7 @@ export default function Profile(){
               </div>
             </div>
 
-            <div style={{position:"relative",borderRadius:28,overflow:"hidden",display:"grid",gridTemplateColumns:"42% 58%",boxShadow:"0 40px 100px rgba(0,0,0,0.65),0 0 0 1px rgba(255,255,255,0.07),0 0 80px rgba(99,102,241,0.08)",minHeight:609,width:"100%",maxWidth:"900px",margin:"0 auto"}}>
+            <div style={{position:"relative",borderRadius:28,overflow:"hidden",display:"grid",gridTemplateColumns:"45% 55%",boxShadow:"0 40px 100px rgba(0,0,0,0.65),0 0 0 1px rgba(255,255,255,0.07),0 0 80px rgba(99,102,241,0.08)",minHeight:609,width:"100%",maxWidth:"900px",margin:"0 auto"}}>
 
               {/* Photo / initials panel */}
               <div style={{position:"relative",overflow:"hidden",cursor:isOwn?"pointer":"default"}}
@@ -453,7 +456,7 @@ export default function Profile(){
                     </div>
                 }
                 <div style={{position:"absolute",inset:0,background:"linear-gradient(135deg,rgba(99,102,241,0.1) 0%,transparent 42%)"}}/>
-                <div style={{position:"absolute",top:0,right:0,bottom:0,width:"8%",background:"linear-gradient(to right,transparent,rgba(255,255,255,0.95))"}}/>
+                {/* white bleed gradient removed — was overshadowing profile photo */}
                 {isOwn&&(
                   <div style={{position:"absolute",inset:0,background:"rgba(0,0,0,0.55)",backdropFilter:"blur(2px)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:10,opacity:imgHovered?1:0,transition:"opacity 0.25s ease"}}>
                     <div style={{width:52,height:52,borderRadius:"50%",background:"rgba(255,255,255,0.15)",border:"2px solid rgba(255,255,255,0.5)",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff"}}>{Icons.camera}</div>

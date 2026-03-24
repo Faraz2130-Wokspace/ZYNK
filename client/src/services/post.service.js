@@ -47,4 +47,14 @@ export const searchPosts = async (query) => {
     throw error.response?.data || error.message;
   }
 };
+// Add this to client/src/services/post.service.js
+export const deletePostRequest = async (postId) => {
+  const token = localStorage.getItem("token");
+  const response = await fetch(`http://localhost:5001/api/posts/${postId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (!response.ok) throw new Error("Failed to delete post");
+  return response.json();
+};
 
