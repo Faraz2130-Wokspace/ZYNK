@@ -6,6 +6,13 @@ import { getPostsRequest } from "../services/post.service.js";
 
 const IMAGE_BASE_URL = "http://localhost:5001/images";
 
+// ── URL BUILDER FIX ──
+function buildAvatarUrl(pic) {
+  if (!pic) return null;
+  if (pic.startsWith("http") || pic.startsWith("data:")) return pic;
+  return `${IMAGE_BASE_URL}/${pic}`;
+}
+
 function fnum(n) {
   if (!n) return "0";
   if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
@@ -19,7 +26,7 @@ function murl(post) {
 
 function initialsAvatar(name, id) {
   const initials = (name || "U").split(" ").map(w => w[0]).join("").toUpperCase().slice(0, 2);
-  const colors = ["#00ffa3", "#00cfff", "#8b5cf6", "#f59e0b"]; // Adjusted to premium palette
+  const colors = ["#00ffa3", "#00cfff", "#8b5cf6", "#f59e0b"]; 
   const color = colors[(id || "").split("").reduce((a, c) => a + c.charCodeAt(0), 0) % colors.length];
   return { initials, color };
 }
@@ -79,10 +86,15 @@ function GlassCard({ children, style={}, onClick }) {
 
 function Avatar({src, name, userId, size=30, style={}}){
   const [err, setErr] = useState(false);
+  
+  // 🔥 FIX: Ensure we use the builder for the Avatar component too!
+  const fullSrc = buildAvatarUrl(src);
   const {initials, color} = initialsAvatar(name, userId);
-  useEffect(()=>{ setErr(false); },[src]);
-  if(src && !err){
-    return <img src={src} alt="" style={{width:size,height:size,borderRadius:"50%",objectFit:"cover",flexShrink:0,...style}} onError={()=>setErr(true)}/>;
+  
+  useEffect(()=>{ setErr(false); },[fullSrc]);
+  
+  if(fullSrc && !err){
+    return <img src={fullSrc} alt="" style={{width:size,height:size,borderRadius:"50%",objectFit:"cover",flexShrink:0,...style}} onError={()=>setErr(true)}/>;
   }
   return(
     <div style={{width:size,height:size,borderRadius:"50%",background:color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:size*0.36,fontWeight:800,color:"#000",flexShrink:0,...style}}>
@@ -227,7 +239,6 @@ export default function Profile(){
     setFollowingUsers(allUsers.filter(u=>gIds.includes(String(u._id))));
   },[user,allUsers]);
 
-  // 🔥 THE PROFILE PIC SYNC FIX 🔥
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if(!file) return;
@@ -252,11 +263,9 @@ export default function Profile(){
         const rawPic = updated.profilePic;
         const fullPicUrl = rawPic.startsWith("http") ? rawPic : `${IMAGE_BASE_URL}/${rawPic}`;
         
-        // Update local profile state
         setUser(prev=>({ ...prev, profilePic: fullPicUrl }));
         setUploadPreview(null); 
         
-        // Update GLOBAL AuthContext state (this instantly syncs the Navbar, Chat, and Sidebar)
         if(updateAuthUser) {
           updateAuthUser({ profilePic: fullPicUrl, profilePicture: fullPicUrl });
         }
@@ -285,8 +294,10 @@ export default function Profile(){
   const fc = Array.isArray(user?.followers) ? user.followers.length : (user?.followers||0);
   const fg = Array.isArray(user?.following) ? user.following.length : (user?.following||0);
 
-  // Read from authUser if viewing own profile to ensure global sync overrides everything
-  const avatarSrc = uploadPreview || (isOwn ? authUser?.profilePic : user?.profilePic) || null;
+  // 🔥 FIX: Run the URL Builder on the raw image string right before rendering
+  const rawAvatarSrc = uploadPreview || (isOwn ? authUser?.profilePic : user?.profilePic) || null;
+  const avatarSrc = buildAvatarUrl(rawAvatarSrc);
+  
   const name      = user?.name || user?.username || "ZYNK User";
   const handle    = user?.username || "user";
   const bio       = user?.bio || "";
@@ -450,7 +461,7 @@ export default function Profile(){
                 <input ref={fileInputRef} type="file" accept="image/*" style={{display:"none"}} onChange={handleImageUpload}/>
               </div>
 
-              {/* Info panel (Dark/Glass mode instead of white) */}
+              {/* Info panel */}
               <div style={{padding:"24px",display:"flex",flexDirection:"column",justifyContent:"space-between",background:"rgba(0,0,0,0.4)"}}>
                 <div style={{display:"flex",justifyContent:"flex-end",marginBottom:5}}><div style={{width:8,height:8,borderRadius:"50%",background:"rgba(255,255,255,0.2)"}}/></div>
 

@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import api from "../services/api.js";
 
 const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY;
 
 // ── PREMIUM VLOG FILTERS ──
-// These queries are highly targeted to pull in cinematic, aesthetic, and professional content.
 const CATEGORY_QUERIES = {
   "Cinematic": [
     "cinematic travel film 4k",
@@ -108,7 +108,7 @@ function VideoModal({ video, onClose }) {
         width: "100%", maxWidth: 920, borderRadius: 20,
         border: "1px solid rgba(255,255,255,0.1)",
         background: "rgba(10,10,10,0.98)", overflow: "hidden",
-        boxShadow: "0 40px 100px rgba(0,0,0,0.9)",
+        boxShadow: "0 40px 100px rgba(0,0,0,0.9), 0 0 40px rgba(0,255,180,0.05)",
         animation: "slideUp 0.3s cubic-bezier(0.16,1,0.3,1)",
       }}>
         <div style={{ position: "relative", paddingTop: "56.25%", background: "#000" }}>
@@ -122,24 +122,24 @@ function VideoModal({ video, onClose }) {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}>
               <img src={video.channelAvatar} alt={video.channelName}
-                style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover", border: "1px solid rgba(255,255,255,0.12)", flexShrink: 0 }} />
+                style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover", border: "1px solid rgba(0,255,180,0.4)", flexShrink: 0 }} />
               <div style={{ minWidth: 0 }}>
-                <h2 style={{ fontSize: 14, fontWeight: 700, color: "#fff", margin: "0 0 3px", lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <h2 style={{ fontSize: 14, fontWeight: 700, color: "#fff", margin: "0 0 3px", lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", letterSpacing: "0.3px" }}>
                   {video.title}
                 </h2>
-                <p style={{ fontSize: 12, color: "rgba(255,255,255,0.38)", margin: 0 }}>
+                <p style={{ fontSize: 12, color: "rgba(255,255,255,0.4)", margin: 0 }}>
                   {video.channelName} • {formatViews(video.views)} views
                 </p>
               </div>
             </div>
             <button onClick={onClose} style={{
               padding: "8px 20px", borderRadius: 100,
-              background: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.6)",
-              fontSize: 12, fontWeight: 600, border: "1px solid rgba(255,255,255,0.1)",
-              cursor: "pointer", transition: "all 0.2s ease", fontFamily: "inherit",
+              background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.8)",
+              fontSize: 12, fontWeight: 700, border: "1px solid rgba(255,255,255,0.1)",
+              cursor: "pointer", transition: "all 0.25s ease", fontFamily: "inherit", letterSpacing: "0.3px"
             }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.14)"; e.currentTarget.style.color = "#fff"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.07)"; e.currentTarget.style.color = "rgba(255,255,255,0.6)"; }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.1)"; e.currentTarget.style.color = "#fff"; e.currentTarget.style.transform = "scale(1.05)"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.05)"; e.currentTarget.style.color = "rgba(255,255,255,0.8)"; e.currentTarget.style.transform = "scale(1)"; }}
             >Close</button>
           </div>
         </div>
@@ -151,14 +151,14 @@ function VideoModal({ video, onClose }) {
 function VideoSkeleton() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ width: "100%", paddingTop: "56.25%", borderRadius: 14, background: "rgba(255,255,255,0.05)", position: "relative", overflow: "hidden" }}>
+      <div style={{ width: "100%", paddingTop: "56.25%", borderRadius: 14, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", position: "relative", overflow: "hidden" }}>
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.04), transparent)", animation: "shimmer 1.5s infinite" }} />
       </div>
       <div style={{ display: "flex", gap: 12 }}>
-        <div style={{ width: 40, height: 40, borderRadius: "50%", background: "rgba(255,255,255,0.06)", flexShrink: 0 }} />
+        <div style={{ width: 40, height: 40, borderRadius: "50%", background: "rgba(255,255,255,0.05)", flexShrink: 0 }} />
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ height: 14, borderRadius: 6, background: "rgba(255,255,255,0.06)", width: "85%" }} />
-          <div style={{ height: 12, borderRadius: 6, background: "rgba(255,255,255,0.04)", width: "55%" }} />
+          <div style={{ height: 14, borderRadius: 6, background: "rgba(255,255,255,0.05)", width: "85%" }} />
+          <div style={{ height: 12, borderRadius: 6, background: "rgba(255,255,255,0.03)", width: "55%" }} />
         </div>
       </div>
     </div>
@@ -169,13 +169,13 @@ function VideoCard({ video, onClick }) {
   const [hov, setHov] = useState(false);
   return (
     <div onClick={onClick} onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{ display: "flex", flexDirection: "column", gap: 12, cursor: "pointer" }}>
+      style={{ display: "flex", flexDirection: "column", gap: 12, cursor: "pointer", transition: "all 0.25s ease", transform: hov ? "translateY(-3px)" : "translateY(0)" }}>
       <div style={{
         position: "relative", width: "100%", paddingTop: "56.25%",
         borderRadius: 14, overflow: "hidden", background: "rgba(0,0,0,0.5)",
         border: hov ? "1px solid rgba(255,255,255,0.15)" : "1px solid rgba(255,255,255,0.06)",
         transition: "all 0.3s ease",
-        boxShadow: hov ? "0 16px 48px rgba(0,0,0,0.7)" : "0 4px 16px rgba(0,0,0,0.3)",
+        boxShadow: hov ? "0 16px 48px rgba(0,0,0,0.7), 0 0 20px rgba(0,255,180,0.05)" : "0 4px 16px rgba(0,0,0,0.3)",
       }}>
         <img src={video.thumbnail} alt={video.title} style={{
           position: "absolute", top: 0, left: 0, width: "100%", height: "100%", objectFit: "cover",
@@ -189,18 +189,18 @@ function VideoCard({ video, onClick }) {
         }}>
           <div style={{
             width: 52, height: 52, borderRadius: "50%",
-            background: "rgba(255,255,255,0.92)",
+            background: "rgba(255,255,255,0.95)",
             display: "flex", alignItems: "center", justifyContent: "center",
             opacity: hov ? 1 : 0, transform: hov ? "scale(1)" : "scale(0.7)",
             transition: "all 0.25s cubic-bezier(0.16,1,0.3,1)",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.5)",
+            boxShadow: "0 4px 24px rgba(0,0,0,0.5), 0 0 15px rgba(0,255,180,0.4)",
           }}>
-            <div style={{ width: 0, height: 0, borderTop: "9px solid transparent", borderBottom: "9px solid transparent", borderLeft: "16px solid #111", marginLeft: 3 }} />
+            <div style={{ width: 0, height: 0, borderTop: "9px solid transparent", borderBottom: "9px solid transparent", borderLeft: "16px solid #000", marginLeft: 3 }} />
           </div>
         </div>
         <div style={{
           position: "absolute", bottom: 10, right: 10,
-          background: "rgba(0,0,0,0.88)", backdropFilter: "blur(8px)",
+          background: "rgba(0,0,0,0.85)", backdropFilter: "blur(8px)",
           padding: "3px 8px", borderRadius: 6,
           fontSize: 12, fontWeight: 700, color: "#fff",
           border: "1px solid rgba(255,255,255,0.08)",
@@ -208,18 +208,18 @@ function VideoCard({ video, onClick }) {
       </div>
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
         <img src={video.channelAvatar} alt={video.channelName}
-          style={{ width: 38, height: 38, borderRadius: "50%", objectFit: "cover", border: "1px solid rgba(255,255,255,0.1)", flexShrink: 0, marginTop: 2 }} />
+          style={{ width: 38, height: 38, borderRadius: "50%", objectFit: "cover", border: hov ? "1px solid rgba(0,255,180,0.5)" : "1px solid rgba(255,255,255,0.1)", flexShrink: 0, marginTop: 2, transition: "border-color 0.25s" }} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <h3 style={{
             fontSize: 14, fontWeight: 700,
             color: hov ? "#fff" : "rgba(255,255,255,0.9)",
-            margin: "0 0 5px", lineHeight: 1.45, letterSpacing: "-0.01em",
+            margin: "0 0 5px", lineHeight: 1.45, letterSpacing: "0.3px",
             display: "-webkit-box", WebkitLineClamp: 2,
             WebkitBoxOrient: "vertical", overflow: "hidden",
             transition: "color 0.2s",
           }}>{video.title}</h3>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.45)", margin: "0 0 3px", fontWeight: 500 }}>{video.channelName}</p>
-          <p style={{ fontSize: 12, color: "rgba(255,255,255,0.28)", margin: 0 }}>
+          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", margin: "0 0 3px", fontWeight: 500, letterSpacing: "0.3px" }}>{video.channelName}</p>
+          <p style={{ fontSize: 12, color: "rgba(255,255,255,0.25)", margin: 0, letterSpacing: "0.3px" }}>
             {formatViews(video.views)} views • {timeAgo(video.publishedAt)}
           </p>
         </div>
@@ -232,51 +232,49 @@ function SearchBar({ value, onChange, onSubmit }) {
   const [focused, setFocused] = useState(false);
   return (
     <form onSubmit={onSubmit} style={{ width: "100%", maxWidth: 640, margin: "0 auto" }}>
-      <div style={{
-        position: "relative",
-        filter: focused
-          ? "drop-shadow(0 8px 32px rgba(255,255,255,0.12))"
-          : "drop-shadow(0 4px 16px rgba(0,0,0,0.5))",
-        transition: "filter 0.3s ease",
-      }}>
-        <div style={{
-          position: "absolute", inset: -1, borderRadius: 100,
-          background: focused
-            ? "linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.05), rgba(255,255,255,0.15))"
-            : "linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02), rgba(255,255,255,0.06))",
-          transition: "background 0.3s ease", pointerEvents: "none",
-        }} />
+      <div style={{ position: "relative", transition: "all 0.3s ease" }}>
         <div style={{
           position: "relative", borderRadius: 100,
-          background: focused ? "rgba(28,28,28,0.98)" : "rgba(20,20,20,0.97)",
-          border: "1px solid " + (focused ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.08)"),
-          boxShadow: focused ? "inset 0 1px 0 rgba(255,255,255,0.08), 0 0 0 3px rgba(255,255,255,0.04)" : "inset 0 1px 0 rgba(255,255,255,0.04)",
+          background: "rgba(255,255,255,0.05)", backdropFilter: "blur(20px)",
+          border: focused ? "1px solid rgba(0,255,180,0.4)" : "1px solid rgba(255,255,255,0.08)",
+          boxShadow: focused ? "0 0 20px rgba(0,255,180,0.15)" : "0 4px 20px rgba(0,0,0,0.5)",
           transition: "all 0.3s ease", display: "flex", alignItems: "center",
         }}>
           <div style={{ paddingLeft: 20, paddingRight: 4, display: "flex", alignItems: "center", flexShrink: 0 }}>
             <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
-              style={{ color: focused ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.25)", transition: "color 0.3s" }}>
+              style={{ color: focused ? "#00ffa3" : "rgba(255,255,255,0.4)", transition: "color 0.3s" }}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
           </div>
           <input type="text" value={value} onChange={onChange}
             onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
             placeholder="Search videos, channels, topics..."
-            style={{ flex: 1, padding: "14px 8px", background: "none", border: "none", outline: "none", color: "#fff", fontSize: 15, fontFamily: "inherit" }} />
+            style={{ flex: 1, padding: "14px 8px", background: "none", border: "none", outline: "none", color: "#fff", fontSize: 15, fontFamily: "inherit", letterSpacing: "0.3px" }} />
           <button type="submit" style={{
-            margin: "5px 5px 5px 0", padding: "8px 20px", borderRadius: 100,
-            background: focused ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.06)",
-            border: "1px solid " + (focused ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.06)"),
-            color: focused ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.35)",
-            fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
-            flexShrink: 0, transition: "all 0.2s ease",
+            margin: "5px 5px 5px 0", padding: "8px 24px", borderRadius: 100,
+            background: focused ? "linear-gradient(135deg, #00ffa3, #00cfff)" : "rgba(255,255,255,0.05)",
+            border: "none",
+            color: focused ? "#000" : "rgba(255,255,255,0.4)",
+            fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: "inherit",
+            flexShrink: 0, transition: "all 0.25s ease", letterSpacing: "0.3px",
+            boxShadow: focused ? "0 0 15px rgba(0,255,180,0.3)" : "none"
           }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.18)"; e.currentTarget.style.color = "#fff"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = focused ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.06)"; e.currentTarget.style.color = focused ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.35)"; }}
+            onMouseEnter={(e) => { if(!focused){ e.currentTarget.style.background = "rgba(255,255,255,0.1)"; e.currentTarget.style.color = "#fff"; }else{ e.currentTarget.style.transform="scale(1.05)"; } }}
+            onMouseLeave={(e) => { if(!focused){ e.currentTarget.style.background = "rgba(255,255,255,0.05)"; e.currentTarget.style.color = "rgba(255,255,255,0.4)"; }else{ e.currentTarget.style.transform="scale(1)"; } }}
           >Search</button>
         </div>
       </div>
     </form>
+  );
+}
+
+// ── PURE BLACK BACKGROUND WITH SUBTLE GLOW ──────────────────────────────
+function PremiumBg() {
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none", background: "#000000" }}>
+      <div style={{ position: "absolute", top: "15%", left: "15%", width: "50vw", height: "50vw", background: "radial-gradient(circle at 50% 50%, rgba(0,255,180,0.05), transparent 50%)", filter: "blur(80px)" }} />
+      <div style={{ position: "absolute", bottom: "10%", right: "15%", width: "60vw", height: "60vw", background: "radial-gradient(circle at 50% 50%, rgba(0,150,255,0.04), transparent 50%)", filter: "blur(100px)" }} />
+    </div>
   );
 }
 
@@ -291,16 +289,9 @@ export default function Vlogs() {
   const [searchQuery, setSearchQuery]       = useState("");
   const [searchInput, setSearchInput]       = useState("");
   const [selectedVideo, setSelectedVideo]   = useState(null);
-  const [showIntro, setShowIntro]           = useState(true);
   const [nextPageToken, setNextPageToken]   = useState("");
   const [loadingMore, setLoadingMore]       = useState(false);
   const [queryIndex, setQueryIndex]         = useState(0);
-  const [sidebarVisible, setSidebarVisible] = useState(false);
-
-  useEffect(() => {
-    const t = setTimeout(() => setShowIntro(false), 2000);
-    return () => clearTimeout(t);
-  }, []);
 
   const fetchVideos = useCallback(async (catIndex, pageToken, append, qIdx = 0) => {
     if (!append) setLoading(true);
@@ -321,17 +312,16 @@ export default function Vlogs() {
         return;
       }
 
-      // ── ADDED HIGH DEFINITION AND ENGLISH FILTERS ──
       const sParams = new URLSearchParams({
         part: "snippet",
         q,
         type: "video",
         maxResults: "20",
         order: "relevance",
-        videoDuration: "medium", // Keeps them vlog length
+        videoDuration: "medium", 
         videoEmbeddable: "true",
-        videoDefinition: "high", // Forces HD/4K videos
-        relevanceLanguage: "en", // Forces English language to cut out regional spam
+        videoDefinition: "high", 
+        relevanceLanguage: "en", 
         key: API_KEY,
       });
       if (pageToken) sParams.set("pageToken", pageToken);
@@ -417,152 +407,90 @@ export default function Vlogs() {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: "#0d0d0d", color: "#fff", overflowX: "hidden", fontFamily: "'Inter', system-ui, sans-serif" }}>
+    // 🔥 THE FIX: Removed position fixed, added explicit scrolling properties to allow page to flow freely
+    <div style={{ minHeight: "100vh", height: "100vh", background: "#000", color: "#fff", overflowX: "hidden", overflowY: "auto", fontFamily: "'Inter', system-ui, sans-serif", position: "relative" }}>
 
-      <div style={{ position: "fixed", inset: 0, zIndex: 0, overflow: "hidden", pointerEvents: "none" }}>
-        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(160deg, #0a0a0a 0%, #111 50%, #0d0d0d 100%)" }} />
-        <div style={{ position: "absolute", top: "-20%", left: "20%", width: "60vw", height: "60vw", background: "radial-gradient(ellipse, rgba(255,255,255,0.015), transparent 70%)", borderRadius: "50%", filter: "blur(80px)" }} />
-        <div style={{ position: "absolute", bottom: "10%", right: "10%", width: "40vw", height: "40vw", background: "radial-gradient(ellipse, rgba(255,255,255,0.01), transparent 70%)", borderRadius: "50%", filter: "blur(100px)" }} />
-      </div>
+      <PremiumBg />
 
-      <div style={{
-        position: "fixed", inset: 0, zIndex: 200,
-        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-        background: "rgba(0,0,0,0.6)", backdropFilter: "blur(14px)",
-        transition: "opacity 1.2s ease, transform 1.2s ease",
-        opacity: showIntro ? 1 : 0, transform: showIntro ? "scale(1)" : "scale(1.1)",
-        pointerEvents: showIntro ? "auto" : "none",
-      }}>
-        <h1 style={{ fontSize: "clamp(60px,12vw,120px)", fontWeight: 900, letterSpacing: "-0.05em", background: "linear-gradient(180deg,#fff 0%,#888 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", margin: 0 }}>
-          Vlogs
-        </h1>
-        <p style={{ color: "rgba(255,255,255,0.4)", letterSpacing: "0.4em", fontSize: 11, textTransform: "uppercase", marginTop: 18 }}>
-          Long Form Content
-        </p>
-      </div>
-
-      <div onMouseEnter={() => setSidebarVisible(true)}
-        style={{ position: "fixed", left: 0, top: 0, bottom: 0, width: 18, zIndex: 101 }} />
-
-      <aside
-        onMouseEnter={() => setSidebarVisible(true)}
-        onMouseLeave={() => setSidebarVisible(false)}
-        style={{
-          position: "fixed", left: 0, top: 0, bottom: 0, width: 72,
-          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between",
-          padding: "32px 0",
-          background: "rgba(13,13,13,0.97)", backdropFilter: "blur(24px)",
-          borderRight: "1px solid rgba(255,255,255,0.07)",
-          borderRadius: "0 20px 20px 0",
-          zIndex: 100, boxShadow: "4px 0 30px rgba(0,0,0,0.6)",
-          transition: "transform 0.35s cubic-bezier(0.16,1,0.3,1), opacity 0.35s ease",
-          transform: sidebarVisible ? "translateX(0)" : "translateX(-100%)",
-          opacity: sidebarVisible ? 1 : 0,
-        }}
-      >
-        <div onClick={() => navigate("/home")}
-          style={{ width: 38, height: 38, background: "#fff", borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontStyle: "italic", fontSize: 17, color: "#111", cursor: "pointer", transition: "transform 0.2s", boxShadow: "0 0 0 1px rgba(255,255,255,0.15)" }}
-          onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.1)"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.transform = "scale(1)"; }}
-        >Z</div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 28, alignItems: "center" }}>
-          {[
-            { path: "/home",  d: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
-            { path: "/reels", d: "M21 12a9 9 0 11-18 0 9 9 0 0118 0zM15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z" },
-            { path: "/chat",  d: "M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" },
-            { path: "/music", d: "M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" },
-          ].map(item => (
-            <svg key={item.path} onClick={() => navigate(item.path)}
-              style={{ width: 22, height: 22, cursor: "pointer", color: "rgba(255,255,255,0.35)", transition: "all 0.2s ease" }}
-              fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}
-              onMouseEnter={(e) => { e.currentTarget.style.color = "#fff"; e.currentTarget.style.transform = "scale(1.2)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.color = "rgba(255,255,255,0.35)"; e.currentTarget.style.transform = "scale(1)"; }}
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d={item.d} />
-            </svg>
-          ))}
-        </div>
-
-        <img src="https://i.pravatar.cc/150?u=me" onClick={() => navigate("/profile")} alt="Profile"
-          style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover", border: "2px solid rgba(255,255,255,0.15)", cursor: "pointer", transition: "border-color 0.2s" }}
-          onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.5)"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.15)"; }}
-        />
-      </aside>
-
-      <div style={{
-        position: "relative", zIndex: 1,
-        opacity: showIntro ? 0 : 1, filter: showIntro ? "blur(8px)" : "none",
-        transition: "opacity 1.5s ease, filter 1.5s ease", minHeight: "100vh",
-      }}>
+      <div style={{ position: "relative", zIndex: 1, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+        
+        {/* ── TOP NAV BAR ── */}
         <div style={{
           position: "sticky", top: 0, zIndex: 50,
           padding: "20px 24px 16px",
-          background: "linear-gradient(180deg, rgba(13,13,13,0.98) 0%, rgba(13,13,13,0.92) 80%, transparent 100%)",
-          backdropFilter: "blur(20px)",
-          borderBottom: "1px solid rgba(255,255,255,0.04)",
+          background: "rgba(0,0,0,0.6)",
+          backdropFilter: "blur(25px)",
+          WebkitBackdropFilter: "blur(25px)",
+          borderBottom: "1px solid rgba(255,255,255,0.06)",
         }}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.08)" }} />
-              <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.2em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase" }}>Zynk Vlogs</span>
-              <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.08)" }} />
+              <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.1)" }} />
+              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.2em", color: "rgba(255,255,255,0.5)", textTransform: "uppercase" }}>Zynk Vlogs</span>
+              <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.1)" }} />
             </div>
             <SearchBar value={searchInput} onChange={(e) => setSearchInput(e.target.value)} onSubmit={handleSearch} />
           </div>
 
           <div style={{ display: "flex", justifyContent: "center" }}>
-            <div style={{ display: "flex", gap: 7, overflowX: "auto", paddingBottom: 4, scrollbarWidth: "none" }}>
+            <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4, scrollbarWidth: "none", msOverflowStyle: "none" }}>
+              <style>{`::-webkit-scrollbar { display: none; }`}</style>
               {CATEGORIES.map((cat, i) => (
                 <button key={cat} onClick={() => { setActiveCategory(i); setSearchQuery(""); setSearchInput(""); }}
                   style={{
-                    whiteSpace: "nowrap", padding: "7px 18px", borderRadius: 100,
-                    fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
-                    transition: "all 0.2s ease",
-                    border: activeCategory === i ? "1px solid rgba(255,255,255,0.25)" : "1px solid rgba(255,255,255,0.08)",
-                    background: activeCategory === i ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.04)",
-                    color: activeCategory === i ? "#fff" : "rgba(255,255,255,0.4)",
-                    boxShadow: activeCategory === i ? "inset 0 1px 0 rgba(255,255,255,0.1)" : "none",
+                    whiteSpace: "nowrap", padding: "8px 20px", borderRadius: 100,
+                    fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
+                    transition: "all 0.25s ease", letterSpacing: "0.3px",
+                    border: activeCategory === i ? "1px solid rgba(0,255,180,0.4)" : "1px solid rgba(255,255,255,0.08)",
+                    background: activeCategory === i ? "rgba(0,255,180,0.1)" : "rgba(255,255,255,0.03)",
+                    color: activeCategory === i ? "#00ffa3" : "rgba(255,255,255,0.5)",
+                    boxShadow: activeCategory === i ? "0 0 15px rgba(0,255,180,0.15)" : "none",
                   }}
-                  onMouseEnter={(e) => { if (activeCategory !== i) { e.currentTarget.style.background = "rgba(255,255,255,0.09)"; e.currentTarget.style.color = "#fff"; } }}
-                  onMouseLeave={(e) => { if (activeCategory !== i) { e.currentTarget.style.background = "rgba(255,255,255,0.04)"; e.currentTarget.style.color = "rgba(255,255,255,0.4)"; } }}
+                  onMouseEnter={(e) => { if (activeCategory !== i) { e.currentTarget.style.background = "rgba(255,255,255,0.08)"; e.currentTarget.style.color = "#fff"; } }}
+                  onMouseLeave={(e) => { if (activeCategory !== i) { e.currentTarget.style.background = "rgba(255,255,255,0.03)"; e.currentTarget.style.color = "rgba(255,255,255,0.5)"; } }}
                 >{cat}</button>
               ))}
             </div>
           </div>
         </div>
 
-        <main style={{ padding: "24px 24px 80px" }}>
+        {/* ── MAIN CONTENT FEED ── */}
+        <main style={{ padding: "32px 24px 80px", flex: 1 }}>
           {searchQuery && (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 24 }}>
-              <h2 style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.03em", margin: 0 }}>
-                Results for <span style={{ color: "rgba(255,255,255,0.55)" }}>"{searchQuery}"</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 28, background: "rgba(255,255,255,0.02)", padding: "12px 20px", borderRadius: 16, border: "1px solid rgba(255,255,255,0.05)" }}>
+              <h2 style={{ fontSize: 17, fontWeight: 700, letterSpacing: "0.3px", margin: 0, color: "#fff" }}>
+                Results for <span style={{ color: "#00ffa3" }}>"{searchQuery}"</span>
               </h2>
               <button onClick={() => { setSearchQuery(""); setSearchInput(""); }}
-                style={{ padding: "4px 14px", borderRadius: 100, background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.5)", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>
-                Clear
+                style={{ padding: "6px 16px", borderRadius: 100, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", transition: "all 0.2s ease" }}
+                onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,255,255,0.1)"; e.currentTarget.style.color = "#fff"; }}
+                onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,255,255,0.05)"; e.currentTarget.style.color = "rgba(255,255,255,0.6)"; }}
+              >
+                Clear Search
               </button>
             </div>
           )}
 
           {error && (
-            <div style={{ textAlign: "center", padding: "20px", marginBottom: 24, background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.15)", borderRadius: 14 }}>
-              <p style={{ color: "rgba(239,68,68,0.8)", fontSize: 13, margin: "0 0 10px" }}>
+            <div style={{ textAlign: "center", padding: "20px", marginBottom: 24, background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 16 }}>
+              <p style={{ color: "#fca5a5", fontSize: 14, margin: "0 0 10px", fontWeight: 600 }}>
                 {error.includes("quota")
                   ? "Daily API quota reached. Showing cached results. Full access resets at midnight Pacific Time."
                   : error}
               </p>
               {!error.includes("quota") && (
                 <button onClick={() => fetchVideos(activeCategory, "", false, queryIndex)}
-                  style={{ padding: "8px 20px", borderRadius: 100, background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+                  style={{ padding: "8px 20px", borderRadius: 100, background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", transition: "all 0.2s ease" }}
+                  onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.15)"}
+                  onMouseLeave={e => e.currentTarget.style.background = "rgba(255,255,255,0.1)"}
+                >
                   Try again
                 </button>
               )}
             </div>
           )}
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(380px, 1fr))", gap: "36px 28px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(380px, 1fr))", gap: "40px 30px" }}>
             {loading
               ? Array.from({ length: 8 }).map((_, i) => <VideoSkeleton key={i} />)
               : videos.map(video => (
@@ -572,23 +500,25 @@ export default function Vlogs() {
             {loadingMore && Array.from({ length: 4 }).map((_, i) => <VideoSkeleton key={"m" + i} />)}
           </div>
 
+          {/* Invisible ref marker for infinite scrolling */}
           <div ref={bottomRef} style={{ height: 60, marginTop: 20 }} />
 
           {!loading && !loadingMore && videos.length > 0 && (
             <div style={{ textAlign: "center", marginTop: 8 }}>
               <button onClick={handleLoadMore}
                 style={{
-                  padding: "13px 44px", borderRadius: 100,
-                  background: "rgba(255,255,255,0.07)",
-                  border: "1px solid rgba(255,255,255,0.12)",
-                  color: "rgba(255,255,255,0.75)",
-                  fontSize: 13, fontWeight: 600, cursor: "pointer",
-                  fontFamily: "inherit", transition: "all 0.2s ease",
+                  padding: "14px 48px", borderRadius: 100,
+                  background: "rgba(255,255,255,0.05)",
+                  border: "1px solid rgba(255,255,255,0.1)",
+                  color: "rgba(255,255,255,0.7)",
+                  fontSize: 13, fontWeight: 700, cursor: "pointer",
+                  fontFamily: "inherit", transition: "all 0.25s ease", letterSpacing: "0.3px",
+                  boxShadow: "0 4px 20px rgba(0,0,0,0.4)"
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.12)"; e.currentTarget.style.color = "#fff"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.07)"; e.currentTarget.style.color = "rgba(255,255,255,0.75)"; }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.1)"; e.currentTarget.style.color = "#fff"; e.currentTarget.style.transform = "translateY(-2px)"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.05)"; e.currentTarget.style.color = "rgba(255,255,255,0.7)"; e.currentTarget.style.transform = "translateY(0)"; }}
               >
-                Load more videos
+                Load more vlogs
               </button>
             </div>
           )}
@@ -598,7 +528,7 @@ export default function Vlogs() {
       {selectedVideo && <VideoModal video={selectedVideo} onClose={() => setSelectedVideo(null)} />}
 
       <style>{`
-        input::placeholder { color: rgba(255,255,255,0.2); }
+        input::placeholder { color: rgba(255,255,255,0.4); }
         ::-webkit-scrollbar { display: none; }
         @keyframes shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
         @keyframes fadeIn { from{opacity:0} to{opacity:1} }

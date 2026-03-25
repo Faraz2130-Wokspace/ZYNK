@@ -6,27 +6,19 @@ import { sendMessage } from "../services/message.service.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import PostCard from "../components/PostCard.jsx"; 
 
-// ── PREMIUM FALLBACK DATA (Protects against API crashes) ──
-const FALLBACK_SHORTS = [
-  { id: { videoId: "LXb3EKWsInQ" }, snippet: { title: "Cinematic Nature 4K", channelTitle: "Jacob + Katie Schwarz" } },
-  { id: { videoId: "5qap5aO4i9A" }, snippet: { title: "Lofi chill beats to relax/study to", channelTitle: "Lofi Girl" } },
-  { id: { videoId: "aqz-KE-bpKQ" }, snippet: { title: "Big Buck Bunny (Blender 3D)", channelTitle: "Blender Foundation" } },
-  { id: { videoId: "JruXQ915dKs" }, snippet: { title: "Premium Desk Setup", channelTitle: "Tech Aesthetic" } }
-];
-
-// ── ADVANCED YOUTUBE PLAYER ─────────────────────────────────────────────
-function YouTubeReelCard({ video, isActive, onShare }) {
+// ── ADVANCED YOUTUBE PLAYER WITH ISOLATED VIRTUAL RENDERING ──
+function YouTubeReelCard({ video, isActive, onShare, isNear }) {
   const videoId = typeof video.id === 'string' ? video.id : video.id?.videoId;
   const title = video.snippet?.title || "YouTube Short";
   const channel = video.snippet?.channelTitle || "Creator";
-  const thumbnail = video.snippet?.thumbnails?.high?.url;
+  const thumbnail = video.snippet?.thumbnails?.high?.url || `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
   
   const playerRef = useRef(null);
   const containerRef = useRef(null);
   const [isLiked, setIsLiked] = useState(false);
 
   useEffect(() => {
-    if (!videoId) return;
+    if (!videoId || !isNear) return;
 
     if (!window.YT) {
       const tag = document.createElement('script');
@@ -63,21 +55,28 @@ function YouTubeReelCard({ video, isActive, onShare }) {
     else window.onYouTubeIframeAPIReady = initPlayer;
 
     return () => {
-      if (playerRef.current && playerRef.current.destroy) {
-        playerRef.current.destroy();
+      if (playerRef.current && typeof playerRef.current.destroy === 'function') {
+        try { playerRef.current.destroy(); } catch(e) {}
         playerRef.current = null;
       }
     };
-  }, [videoId]);
+  }, [videoId, isNear]); 
 
+  // STRICT AUDIO FIX
   useEffect(() => {
     if (playerRef.current && typeof playerRef.current.playVideo === 'function') {
       if (isActive) {
-        playerRef.current.unMute();
-        playerRef.current.playVideo();
+        setTimeout(() => { 
+           if (playerRef.current && typeof playerRef.current.unMute === 'function') {
+               playerRef.current.unMute();
+               playerRef.current.playVideo();
+           }
+        }, 100);
       } else {
-        playerRef.current.mute();
-        playerRef.current.pauseVideo();
+        try {
+          playerRef.current.mute(); 
+          playerRef.current.pauseVideo();
+        } catch(e) {}
       }
     }
   }, [isActive]);
@@ -89,7 +88,16 @@ function YouTubeReelCard({ video, isActive, onShare }) {
       <div className="relative w-full max-w-[420px] h-[85vh] rounded-[24px] overflow-hidden bg-black shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-white/5">
         
         <div className="absolute inset-0 pointer-events-none" style={{ transform: "scale(1.35)" }}>
-          <div ref={containerRef} className="w-full h-full" />
+           <img 
+             src={thumbnail} 
+             className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ease-in-out ${isNear ? 'opacity-0' : 'opacity-40 blur-md'}`} 
+             alt="Preview" 
+           />
+           {isNear && (
+              <div className="absolute inset-0 w-full h-full">
+                 <div ref={containerRef} className="w-full h-full" />
+              </div>
+           )}
         </div>
 
         <div className="absolute bottom-0 left-0 right-0 p-5 pt-20 bg-gradient-to-t from-black/90 to-transparent pointer-events-none z-10">
@@ -124,7 +132,6 @@ function YouTubeReelCard({ video, isActive, onShare }) {
   );
 }
 
-// ── MAIN REELS PAGE ───────────────────────────────────────
 export default function Reels() {
   const { user } = useAuth();
   const [feed, setFeed] = useState([]);
@@ -175,17 +182,13 @@ export default function Reels() {
             params: { part: "snippet", maxResults: 15, q: strictQuery, type: "video", videoDuration: "short", relevanceLanguage: "en", key: YOUTUBE_API_KEY }
           });
           youtubeShorts = ytRes.data.items || [];
-          
-          // 🔥 SAFETY NET: If the API succeeds but returns 0 videos, inject fallbacks
-          if (youtubeShorts.length === 0) youtubeShorts = FALLBACK_SHORTS;
         } catch (err) { 
-          console.warn("YouTube API Quota Reached. Injecting Fallback Safety Net videos.");
-          // 🔥 SAFETY NET: If the API crashes with a 403 Quota Error, inject fallbacks
-          youtubeShorts = FALLBACK_SHORTS;
+          console.warn("YouTube API Quota Reached. No fallbacks injected.");
         }
 
-        // 4. Combine them!
-        setFeed([...localReels, ...youtubeShorts]);
+        // 🔥 THE RANDOMIZER: Shuffles the combined local and YouTube arrays so it's fresh every time
+        const combinedFeed = [...localReels, ...youtubeShorts].sort(() => Math.random() - 0.5);
+        setFeed(combinedFeed);
 
       } catch (err) { console.error(err); } finally { setLoading(false); }
     }
@@ -193,7 +196,7 @@ export default function Reels() {
   }, [activeFilter, YOUTUBE_API_KEY]);
 
   useEffect(() => {
-    const observerOptions = { root: null, rootMargin: "0px", threshold: 0.7 };
+    const observerOptions = { root: null, rootMargin: "0px", threshold: 0.5 };
     const observerCallback = (entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) setActiveVideoIndex(Number(entry.target.dataset.index));
@@ -259,11 +262,13 @@ export default function Reels() {
             </div>
           ) : feed.map((item, index) => {
             const isYouTube = item.kind === "youtube#searchResult" || item.id?.videoId;
-            
+            const isActive = index === activeVideoIndex;
+            const isNear = Math.abs(index - activeVideoIndex) <= 2; 
+
             return (
               <div key={index} className="reel-container" data-index={index}>
                 {isYouTube ? (
-                  <YouTubeReelCard video={item} isActive={index === activeVideoIndex} onShare={handleShareClick} />
+                  <YouTubeReelCard video={item} isActive={isActive} isNear={isNear} onShare={handleShareClick} />
                 ) : (
                   <div className="w-full h-screen flex justify-center items-center relative" style={{ scrollSnapAlign: "start" }}>
                      <div className="w-full max-w-[420px]">

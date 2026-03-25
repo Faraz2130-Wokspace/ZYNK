@@ -7,6 +7,50 @@ import api from "../services/api.js";
 
 const EMOJIS = ["😂","❤️","🔥","👍","😭","🙏","😍","🤣","💯","✨","😎","🎵","🎬","🚀","💪"];
 
+// ── AVATAR URL BUILDER & FALLBACK ─────────────────────────────────────────────
+const IMAGE_BASE_URL = "http://localhost:5001/images";
+
+function buildAvatarUrl(pic) {
+  if (!pic) return null;
+  if (pic.startsWith("http") || pic.startsWith("data:")) return pic;
+  return `${IMAGE_BASE_URL}/${pic}`;
+}
+
+function getInitials(username, userId) {
+  const colors = ["#00ffa3", "#00cfff", "#8b5cf6", "#f59e0b"]; // Premium ZYNK Palette
+  const color  = colors[(userId || "").split("").reduce((a, c) => a + c.charCodeAt(0), 0) % colors.length];
+  return { color, initials: (username || "U")[0].toUpperCase() };
+}
+
+function UserAvatar({ src, username, userId, size = 48, className = "" }) {
+  const [err, setErr] = useState(false);
+  const fullSrc = buildAvatarUrl(src);
+  const { color, initials } = getInitials(username, userId);
+  
+  useEffect(() => { setErr(false); }, [src]);
+  
+  if (fullSrc && !err) {
+    return (
+      <img 
+        src={fullSrc} 
+        alt={username}
+        className={`object-cover bg-black/50 ${className}`}
+        style={{ width: size, height: size, borderRadius: "50%", flexShrink: 0 }}
+        onError={() => setErr(true)}
+      />
+    );
+  }
+  return (
+    <div 
+      className={`flex items-center justify-center font-black text-black ${className}`}
+      style={{ width: size, height: size, borderRadius: "50%", background: color, fontSize: size * 0.4, flexShrink: 0 }}
+    >
+      {initials}
+    </div>
+  );
+}
+
+
 // ── UI COMPONENTS ─────────────────────────────────────────────────────────────
 function MessageContextMenu({ x, y, isMe, onClose, onAction }) {
   const safeX = Math.min(x, window.innerWidth - 220);
@@ -154,7 +198,7 @@ export default function Chat() {
             return {
               id: String(u._id), 
               name: u.username || u.name || "ZYNK User",
-              avatar: u.profilePic || u.profilePicture || `https://ui-avatars.com/api/?name=${u.username || "U"}&background=random`,
+              avatar: u.profilePic || u.profilePicture || null, // 🔥 FIX: Passed raw DB string to UserAvatar component
               lastMessage: conv ? conv.lastMessage : null,
               unreadCount: conv ? conv.unreadCount : 0,
             };
@@ -308,7 +352,8 @@ export default function Chat() {
             <div className="flex items-center gap-3">
               <button onClick={() => navigate("/home")} className="group relative">
                 <div className="absolute inset-0 bg-zynk-primary rounded-full blur opacity-20 group-hover:opacity-40 transition-opacity" />
-                <img src={user?.profilePic || "https://ui-avatars.com/api/?name=Me"} alt="Me" className="w-10 h-10 rounded-full object-cover border border-white/10 relative z-10" />
+                {/* 🔥 FIX: Passed current user avatar to custom component */}
+                <UserAvatar src={user?.profilePic} username={user?.username} userId={user?._id} size={40} className="border border-white/10 relative z-10" />
               </button>
               <h1 className="text-xl font-bold text-white tracking-tight">Chats</h1>
             </div>
@@ -347,7 +392,8 @@ export default function Chat() {
                   className={`relative group flex items-center gap-4 p-3.5 rounded-2xl cursor-pointer transition-all duration-300 ${isActive ? 'bg-white/[0.08] shadow-[0_0_20px_rgba(255,255,255,0.03)] border border-white/5' : 'hover:bg-white/[0.04] border border-transparent'}`}>
                   
                   <div className="relative shrink-0">
-                    <img src={contact.avatar} className="w-12 h-12 rounded-full object-cover shadow-sm bg-black/50" />
+                    {/* 🔥 FIX: Passed contact avatar to custom component */}
+                    <UserAvatar src={contact.avatar} username={contact.name} userId={contact.id} size={48} className="shadow-sm" />
                     {isOnline && <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-zynk-primary border-2 border-[#121820] rounded-full shadow-[0_0_8px_rgba(0,168,132,0.5)]"></span>}
                   </div>
 
@@ -376,7 +422,8 @@ export default function Chat() {
                 <button onClick={() => setActiveUserId(null)} className="md:hidden text-white/70 hover:text-white p-2 -ml-2">
                   <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7"/></svg>
                 </button>
-                <img src={activeContact.avatar} className="w-10 h-10 rounded-full object-cover border border-white/10" />
+                {/* 🔥 FIX: Passed active contact avatar to custom component */}
+                <UserAvatar src={activeContact.avatar} username={activeContact.name} userId={activeContact.id} size={40} className="border border-white/10" />
                 <div className="flex-1">
                   <h2 className="text-base font-semibold text-white leading-tight">{activeContact.name}</h2>
                   <p className={`text-[11px] font-medium flex items-center gap-1.5 mt-0.5 ${onlineUsers?.includes(activeContact.id) ? 'text-zynk-primary' : 'text-white/40'}`}>
@@ -414,7 +461,6 @@ export default function Chat() {
                           </div>
                         </div>
 
-                        {/* Chevron Trigger for Context Menu */}
                         <button onClick={(e) => { e.stopPropagation(); setContextMenu({ x: e.clientX, y: e.clientY, msg, isMe }); }}
                           className={`absolute top-1 right-1 p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity bg-black/20 ${isMe ? 'text-black' : 'text-white'}`}>
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5H7z"/></svg>
