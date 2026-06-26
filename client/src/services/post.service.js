@@ -1,7 +1,13 @@
 import api from "./api.js";
 
 export const createPostRequest = async (payload) => {
-  const response = await api.post("/posts", payload);
+  // CRITICAL FIX: Explicitly set headers for massive file uploads and disable timeout
+  const response = await api.post("/posts", payload, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+    timeout: 0, // 0 = No timeout. Prevents the upload from aborting halfway through!
+  });
   return { ...response, data: response.data?.data || response.data };
 };
 
@@ -47,7 +53,7 @@ export const searchPosts = async (query) => {
     throw error.response?.data || error.message;
   }
 };
-// Add this to client/src/services/post.service.js
+
 export const deletePostRequest = async (postId) => {
   const token = localStorage.getItem("token");
   const response = await fetch(`http://localhost:5001/api/posts/${postId}`, {
@@ -57,4 +63,3 @@ export const deletePostRequest = async (postId) => {
   if (!response.ok) throw new Error("Failed to delete post");
   return response.json();
 };
-
